@@ -28,7 +28,7 @@ export default defineConfig({
   webServer: {
     command: 'npm run build && npx vite preview --host 127.0.0.1 --port 4173 --strictPort',
     cwd: resolve(import.meta.dirname, '..'),
-    url: `${baseURL}/panel/giris/`,
+    url: `${baseURL}/panel/`, // static panel shell; deep links need an HTML Accept header
     reuseExistingServer: !ci,
     timeout: 240_000,
     stdout: 'pipe',

@@ -23,9 +23,10 @@ test('invite → accept → password → Bugün', async ({ page, browser }) => {
   const invitee = await browser.newContext();
   const memberPage = await invitee.newPage();
   await acceptInvite(memberPage, link, { email });
-  await memberPage.getByRole('link', { name: 'Diğer' }).first().click();
-  await expect(memberPage.getByRole('link', { name: 'Haberler' }).first()).toBeVisible();
-  await expect(memberPage.getByRole('link', { name: 'Üyeler' })).toHaveCount(0);
+  // Desktop: the "Diğer" items sit in the left menu; an author sees Haberler but not Üyeler.
+  const menu = memberPage.getByRole('navigation', { name: 'Panel menüsü' });
+  await expect(menu.getByRole('link', { name: 'Haberler' })).toBeVisible();
+  await expect(menu.getByRole('link', { name: 'Üyeler' })).toHaveCount(0);
   await invitee.close();
 
   await page.reload();
@@ -69,9 +70,13 @@ test('375px has no horizontal overflow', async ({ page }) => {
 
   await signIn(page, ADMIN);
   await noHorizontalOverflow(page);
-  await expect(page.getByRole('navigation', { name: 'Alt menü' })).toBeVisible();
-
-  await page.goto('/panel/uyeler/');
+  const tabs = page.getByRole('navigation', { name: 'Alt menü' });
+  await expect(tabs).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Panel menüsü' })).toBeHidden();
+  await tabs.getByRole('link', { name: 'Diğer' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Diğer' })).toBeVisible();
+  await page.getByRole('link', { name: 'Üyeler' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Üyeler' })).toBeVisible();
+  await expect(page.getByRole('listitem').filter({ hasText: ADMIN.email })).toBeVisible();
   await noHorizontalOverflow(page);
 });
