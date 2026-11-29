@@ -1,0 +1,37 @@
+// Panel end-to-end tests. They need a running local Supabase (`supabase start`) and its
+// keys in the environment (SUPABASE_*, VITE_SUPABASE_*, PUBLIC_SITE_URL); CI provides both.
+import { resolve } from 'node:path';
+import { defineConfig, devices } from '@playwright/test';
+
+const ci = Boolean(process.env.CI);
+const baseURL = 'http://127.0.0.1:4173';
+
+export default defineConfig({
+  testDir: '.',
+  outputDir: '.results/artifacts',
+  fullyParallel: false,
+  workers: 1,
+  forbidOnly: ci,
+  retries: 0,
+  timeout: 60_000,
+  expect: { timeout: 10_000 },
+  reporter: ci
+    ? [['list'], ['github'], ['json', { outputFile: '.results/report.json' }]]
+    : [['list'], ['json', { outputFile: '.results/report.json' }]],
+  use: {
+    baseURL,
+    locale: 'tr-TR',
+    timezoneId: 'Europe/Istanbul',
+    trace: 'retain-on-failure',
+  },
+  projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
+  webServer: {
+    command: 'npm run build && npx vite preview --host 127.0.0.1 --port 4173 --strictPort',
+    cwd: resolve(import.meta.dirname, '..'),
+    url: `${baseURL}/panel/giris/`,
+    reuseExistingServer: !ci,
+    timeout: 240_000,
+    stdout: 'pipe',
+    stderr: 'pipe',
+  },
+});

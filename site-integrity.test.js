@@ -531,6 +531,15 @@ test('the footer links to the personal data protection page in both languages', 
   assert.match(rendered.get('/iletisim/'), /href="\/kvkk\/"[^>]*>[^<]*Kişisel Verilerin Korunması/);
 });
 
+test('footer links to the member login in both languages', () => {
+  const footerOf = html => html.match(/<footer class="site-footer">[\s\S]*?<\/footer>/)[0];
+  for (const path of ['/', '/iletisim/']) assert.match(footerOf(rendered.get(path)), /<a href="\/panel\/">Üye girişi<\/a>/, path);
+  for (const path of ['/en/', '/en/contact/']) {
+    assert.match(footerOf(rendered.get(path)), /<a href="\/panel\/">Member login<\/a>/, path);
+    assert.doesNotMatch(rendered.get(path), /href="\/en\/panel\//, path);
+  }
+});
+
 test('KVKK pages are in the sitemap with hreflang alternates', () => {
   const xml = generateSitemapXml(pages.filter(page => !page.hidden && !page.noindex), siteConfig.siteUrl);
   for (const url of ['https://team12414.com/kvkk/', 'https://team12414.com/en/personal-data-protection/']) assert.ok(xml.includes(`<loc>${url}</loc>`), url);
