@@ -87,9 +87,16 @@ jobs:
       - run: npm ci
       - name: Integration tests
         id: integration
+        env:
+          PANEL_DB_CI: '1'
         run: |
           set -o pipefail
           node --test --test-reporter=tap "server/**/*.integration.test.js" 2>&1 | tee integration.log
+      - name: Report integration summary
+        if: success()
+        run: |
+          summary="$(grep -E '^# (tests|pass|fail|skipped|todo) ' integration.log | tr '\n' ' ')"
+          echo "::notice title=integration::${summary:-no summary line found}"
       - name: Annotate integration failures
         if: failure() && steps.integration.outcome == 'failure'
         run: node scripts/tap-annotate.mjs integration integration.log

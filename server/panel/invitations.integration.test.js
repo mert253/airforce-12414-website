@@ -8,6 +8,10 @@ import { handleApiRequest } from '../router.js';
 
 const local = /^http:\/\/127\.0\.0\.1[:/]/.test(process.env.SUPABASE_URL || '');
 const skip = local ? false : 'needs a local Supabase stack (SUPABASE_URL=http://127.0.0.1:…)';
+// CI's db job exports the local stack; skipping there would be a silent pass.
+test('CI runs these tests against the local stack', { skip: process.env.PANEL_DB_CI ? false : 'only in the CI db job' }, () => {
+  assert.ok(local, 'SUPABASE_URL must point at the local stack in the db job');
+});
 
 const env = {
   SUPABASE_URL: process.env.SUPABASE_URL,
