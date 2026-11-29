@@ -50,6 +50,11 @@ jobs:
         run: |
           set -o pipefail
           supabase test db 2>&1 | tee pgtap.log
+      - name: Report pgTAP summary
+        if: success()
+        run: |
+          summary="$(grep -E '^(Files=|Result:|All tests successful)' pgtap.log | tr '\n' ' ')"
+          echo "::notice title=pgTAP::${summary:-no summary line found}"
       - name: Annotate pgTAP failures
         if: failure() && steps.pgtap.outcome == 'failure'
         run: node scripts/tap-annotate.mjs pgTAP pgtap.log
