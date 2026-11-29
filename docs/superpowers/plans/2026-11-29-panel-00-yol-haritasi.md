@@ -4,9 +4,9 @@
 
 **Amaç:** Herkese açık siteyi bozmadan `/panel/` altında üyelerin günlük işini, haber masasını ve sezon kayıtlarını tek girişte toplayan bir panel kurmak.
 
-**Mimari:** Vite MPA site aynen kalır. Panel ayrı bir Vite girişi olur (`panel/index.html`). Panel Preact ve htm ile yazılır, JSX derlemesi gerekmez. Veri, kimlik ve dosyalar Supabase'te (Postgres + RLS + Auth + Storage) tutulur. Yetki isteyen işler Vercel Functions'tan geçer (`api/panel/*`). Haberler derleme anında son onaylı "yayın paketinden" (release snapshot) okunur ve mevcut haber şablonuyla statik HTML'e dönüşür.
+**Mimari:** Vite MPA site aynen kalır. Panel ayrı bir Vite girişi olur (`panel/index.html`). Panel Preact ve htm ile yazılır, JSX derlemesi gerekmez. Veri, kimlik ve dosyalar Supabase'te (Postgres + RLS + Auth + Storage) tutulur. Yetki isteyen işler barındırmadan bağımsız Web `Request`/`Response` uç noktalarından geçer (`server/panel/*`, adres `/api/panel/*`). Haberler derleme anında son onaylı "yayın paketinden" (release snapshot) okunur ve mevcut haber şablonuyla statik HTML'e dönüşür.
 
-**Teknoloji:** Vite 8, Node 24, Preact 10 + htm + preact-iso, @supabase/supabase-js 2, Supabase CLI (yerel Postgres + pgTAP), Vercel Functions (Web `Request`/`Response` imzası), node:test, Playwright.
+**Teknoloji:** Vite 8, Node 24, Preact 10 + htm + preact-iso, @supabase/supabase-js 2, Supabase CLI (yerel Postgres + pgTAP), barındırmadan bağımsız Web `Request`/`Response` uç noktaları, node:test, Playwright.
 
 **Kaynak belge:** `docs/panel/takim-paneli-plani.md` (19 bölümlük ürün planı, 29 Kasım 2026). Bölüm numaraları aşağıda `§n` olarak geçer.
 
@@ -44,34 +44,39 @@ Plan 01 bitmeden Plan 02'ye geçilmez. Plan 02 ile Plan 01'in 8–12. görevleri
 2. **Haber adresleri:** Görünen ad **Haberler / News** olur. Adresler `/gunluk/<slug>/` ve `/en/journal/<slug>/` olarak kalır. `/haberler/` → `/gunluk/` yönlendirmeleri korunur (§6, §13).
 3. **Tek doğruluk kaynağı:** Haberler yalnız panelden gelir. `site-config.js` içindeki `news` dizisi boş kalır. İkisi birden doluysa derleme hata verir.
 4. **Panel dili:** Panel arayüzü ilk sezonda yalnız Türkçe olur. İçerik TR ve EN olarak ayrı yönetilir.
-5. **Kimlik:** Supabase Auth, e-postaya gelen **6 haneli kod** (OTP) ile çalışır. Kod bağlantı değildir, çünkü okul e-posta tarayıcıları tek kullanımlık bağlantıları önceden açıp bozabilir. Açık kayıt kapalıdır, yalnız davetle girilir.
-6. **Davet:** Yönetici paneldeki davet bağlantısını kopyalar ve takımın mevcut kanalından (WhatsApp) iletir. Davet için e-posta gönderilmez. E-posta yalnız giriş kodu için kullanılır. Böylece dış mesajlaşma maliyeti sınırlı kalır (§5).
+5. **Kimlik:** Supabase Auth, **e-posta + şifre** ile çalışır (30 Kas kararı; OTP ve SMTP kullanılmaz). Şifre davet kabulünde belirlenir. Açık kayıt kapalıdır, yalnız davetle girilir. Şifre yenileme için yönetici aynı adrese yeni davet açar.
+6. **Davet:** Yönetici paneldeki davet bağlantısını kopyalar ve takımın mevcut kanalından (WhatsApp) iletir. Panel hiç e-posta göndermez. Böylece dış mesajlaşma maliyeti olmaz (§5).
 7. **Yetki:** Supabase RLS asıl yetki katmanıdır. Arayüzdeki gizleme yalnız kolaylık içindir. Her politika `app.is_active_member()` kontrolünden geçer. Kapatılan üyenin geçerli oturumu da veri okuyamaz.
-8. **Gizli değerler:** `SUPABASE_SECRET_KEY` ve `VERCEL_DEPLOY_HOOK_URL` yalnız Vercel Functions ortamında bulunur. Tarayıcıya yalnız `VITE_` önekli değerler gider.
+8. **Gizli değerler:** `SUPABASE_SECRET_KEY` ve `DEPLOY_HOOK_URL` yalnız sunucu ortamında bulunur. Tarayıcıya yalnız `VITE_` önekli değerler gider.
 9. **Saat dilimi:** Veritabanında `timestamptz` tutulur. Ekranda her zaman `Europe/Istanbul` gösterilir ve saat `16.30` biçiminde yazılır.
 10. **Görsel kimlik:** Sitenin lacivert, altın ve gümüş renkleri kullanılır. Başlıklar Barlow Condensed, metin Inter olur. 375 px genişlikte dokunma alanı en az 44 px olur. Durum yalnız renkle değil, yazıyla da belirtilir (§4).
 11. **Public repo kuralı:** Taslak, üye listesi, sponsor kişisi, ham medya ve izin belgesi repoya, statik çıktıya, site haritasına veya tarayıcı paketine girmez (§13 dağıtım sınırı). `supabase/seed.sql` yalnız uydurma örnek veri içerir.
 
-## Açık kararlar (Görev 0'da mentor ve kaptan verir)
+## Kararlar (30 Kasım 2026)
 
-Varsayılan seçenek yazılı. Farklı karar verilirse yalnız ilgili görev değişir.
+| Karar | Sonuç | Etkilediği yer |
+| --- | --- | --- |
+| Giriş yöntemi ve SMTP | E-posta + şifre. OTP yok, SMTP gerekmez. | Plan 01 Görev 0, 3, 4 |
+| Supabase üretim planı | Pro varsayılarak planlanır (duraklama yok). Kesin karar kaptandan gelecek. | Plan 01 Görev 0 |
+| Yedek konumu | Okulun onayladığı Google Drive klasörü. Şifreli döküm (`age`) kullanılır, anahtar mentorda durur. GitHub Actions artefaktı **kullanılmaz**, çünkü repo herkese açık. | Plan 01 Görev 12 |
+| Fotoğraf yayın onayı | Medya sorumlusu, mentor veya kaptandan **biri** onaylar (`media`, `mentor`, `pm` yetkileri). Onaylayan ve zaman kayda geçer. Yayın sorumlusu tek başına onaylayamaz. Panelde `consent_ref` alanına yalnız okul kaydının referansı yazılır, belge yüklenmez. | Plan 01 Görev 6 |
+| Barındırma | Vercel şimdilik yalnız `bakim` dalındaki bakım sayfasını yayınlar. İleride Cloudflare olabilir. Panel API'si barındırmadan bağımsız yazılır. Canlı yayın işleri (Görev 11, Görev 12 Adım 4–5) barındırma kesinleşince yapılır. | Plan 01 Görev 11, 12 |
+
+## Açık kararlar
 
 | Karar | Varsayılan | Etkilediği yer |
 | --- | --- | --- |
-| Giriş kodu e-postası için SMTP | Brevo ücretsiz plan (300 e-posta/gün). Gönderici `airforce@istek.k12.tr` tek adres olarak doğrulanır. Okul BT kendi SMTP'sini verirse o kullanılır. | Plan 01 Görev 0 |
-| Supabase üretim planı | Aralık'ta Free. 9 Ocak'tan itibaren Pro (25 USD/ay). Free proje bir hafta hareketsiz kalınca duraklar. Duraklarsa site yayında kalır ama panel ve yeni yayın durur. | Plan 01 Görev 0 |
-| Yedek konumu | Okulun onayladığı Google Drive klasörü. Şifreli döküm (`age`) kullanılır, anahtar mentorda durur. GitHub Actions artefaktı **kullanılmaz**, çünkü repo herkese açık. | Plan 01 Görev 12 |
-| Fotoğraf yayın onayı sorumlusu | Okulun belirlediği medya sorumlusu. Panelde `consent_ref` alanına yalnız okul kaydının referansı yazılır, belge yüklenmez. | Plan 01 Görev 6 |
 | Pilot modül (Plan 04) | 25 Ocak'ta seçilir. Mekanik çizim veya sipariş bekliyorsa parça kartı seçilir. Sponsor dönüşleri kaçıyorsa sponsor takibi seçilir. | Plan 04 |
 | Scouting aracı | Önce Team 102 ScoutRadioz/Voyager denenir, olmazsa 3061 SPOT. İkisi de tıkanırsa kâğıt ve tek tablo kullanılır. Panelde scouting kodu yazılmaz (§12). | Plan 05 |
 
 ## Ortamlar
 
-| Ortam | Supabase | Vercel | Kullanım |
+| Ortam | Supabase | Barındırma | Kullanım |
 | --- | --- | --- | --- |
-| Yerel | `npx supabase start` (Docker) + `supabase/seed.sql` | `npm run dev` (Vite + yerel API ara katmanı) | Geliştirme, pgTAP, Playwright |
-| Önizleme | `af12414-staging` projesi | PR önizleme dağıtımları | Editör ve üye provası, uydurma veri |
-| Üretim | `af12414-prod` projesi (Frankfurt, `eu-central-1`) | `main` dalı + deploy hook | Gerçek kullanım |
+| Yerel | `npx supabase start` (Docker) + `supabase/seed.sql` | `npm run dev` / `npm run preview` (Vite + yerel API ara katmanı) | Geliştirme, Playwright |
+| CI | `supabase start` (GitHub Actions) | — | pgTAP, entegrasyon ve e2e testleri |
+| Önizleme | `af12414-staging` projesi | Barındırma kesinleşince | Editör ve üye provası, uydurma veri |
+| Üretim | `af12414-prod` projesi (Frankfurt, `eu-central-1`) | Barındırma kesinleşince; `main` + derleme tetikleme adresi | Gerçek kullanım |
 
 Ortam değişkenlerinin tam listesi Plan 01 Görev 0'da.
 

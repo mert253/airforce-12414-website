@@ -8,6 +8,8 @@
 
 **Tech Stack:** Vite 8 (rolldown), Node 24, Preact 10 + htm + preact-iso, @supabase/supabase-js 2, Supabase CLI + pgTAP, Vercel Functions (Web imzası), node:test, Playwright.
 
+> **Revizyon 1 (30 Kas 2026) geçerlidir:** `docs/superpowers/plans/2026-11-30-panel-01-revizyon.md`. Bu plandaki bir görev metni revizyonla çelişirse revizyon esas alınır (e-posta + şifre girişi, `server/` dizini, barındırmadan bağımsız API, `public` RPC sarmalayıcıları, `media` yetkisi, Görev 11 ertelendi).
+
 **Spec:** `docs/panel/takim-paneli-plani.md` (§4, §6, §7, §13, §14, §15, §16 P0·01–04, §17). Ortak kararlar: `docs/superpowers/plans/2026-11-29-panel-00-yol-haritasi.md`.
 
 ## Global Constraints
@@ -36,16 +38,17 @@
 ## Dosya yapısı
 
 ```
-api/
-  _lib/http.js              json(), problem(), readJson()
-  _lib/env.js               serverEnv()
-  _lib/supabase.js          adminClient(), userClient(jwt)
-  _lib/auth.js              requireMember(request, options)
-  _lib/invite-token.js      createInviteToken(), hashInviteToken(), inviteProblem()
-  _lib/node-adapter.js      toWebRequest(), sendWebResponse()   (yalnız yerel Vite ara katmanı)
-  _lib/verify-live.js       verifyRelease(), checksForRequests()
-  _lib/release-runner.js    advanceQueue(), checkInFlight()
-  _lib/public-media.js      ensurePublicCovers(), cleanupPublicMedia()
+server/
+  router.js                handleApiRequest(request, env)   (/api/panel/<ad> → server/panel/<ad>.js)
+  lib/http.js              json(), problem(), readJson()
+  lib/env.js               serverEnv(env)
+  lib/supabase.js          adminClient(env), userClient(env, jwt)
+  lib/auth.js              requireMember(request, env, options)
+  lib/invite-token.js      createInviteToken(), hashInviteToken(), inviteProblem()
+  lib/node-adapter.js      toWebRequest(), sendWebResponse()   (yalnız Node: Vite dev/preview ara katmanı)
+  lib/verify-live.js       verifyRelease(), checksForRequests()
+  lib/release-runner.js    advanceQueue(), checkInFlight()
+  lib/public-media.js      ensurePublicCovers(), cleanupPublicMedia()
   panel/health.js           GET
   panel/invitations.js      GET, POST, DELETE
   panel/accept-invite.js    POST
@@ -96,7 +99,7 @@ Değişen dosyalar: `package.json`, `vite.config.js`, `vercel.json`, `.gitignore
 | `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` | prod | staging | panel tarayıcı paketi |
 | `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` | prod | staging | derleme (`fetch-release`) ve API |
 | `SUPABASE_SECRET_KEY` | prod | staging | yalnız API |
-| `VERCEL_DEPLOY_HOOK_URL` | hook | (boş) | yalnız API |
+| `DEPLOY_HOOK_URL` | hook | (boş) | yalnız API |
 | `PUBLIC_SITE_URL` | `https://air-force-12414-v2.vercel.app` | önizleme adresi | API doğrulaması |
 
 - [ ] **Step 6: `.env.example` dosyasını yaz.** Yukarıdaki adlar boş değerlerle yer alsın ve yerel değerler `npx supabase status` çıktısından nasıl alınır yazsın. `.gitignore` zaten `.env*` dosyalarını hariç tutuyor ve `.env.example` dosyasına izin veriyor.
@@ -114,8 +117,8 @@ git commit -m "docs: panel ortamları ve ortam değişkenleri"
 
 **Files:**
 - Modify: `package.json`, `vite.config.js`, `.gitignore`
-- Create: `panel/index.html`, `panel/src/main.js`, `panel/src/app.js`, `panel/src/panel.css`, `api/panel/health.js`, `api/_lib/http.js`, `api/_lib/node-adapter.js`, `scripts/check-build.mjs`, `supabase/config.toml` (`npx supabase init` ile)
-- Test: `api/_lib/node-adapter.test.js`, `api/_lib/http.test.js`, `site-integrity.test.js`
+- Create: `panel/index.html`, `panel/src/main.js`, `panel/src/app.js`, `panel/src/panel.css`, `server/panel/health.js`, `server/lib/http.js`, `server/lib/node-adapter.js`, `scripts/check-build.mjs`, `supabase/config.toml` (`npx supabase init` ile)
+- Test: `server/lib/node-adapter.test.js`, `server/lib/http.test.js`, `site-integrity.test.js`
 
 **Interfaces:**
 - Produces: `json(body: unknown, status = 200, headers = {}) -> Response` (her zaman `Cache-Control: no-store`). `problem(status: number, code: string, message: string) -> Response` gövdesi `{ error: { code, message } }`. `readJson(request) -> Promise<object>` bozuk JSON'da `HttpError(400, 'bad_json')` fırlatır. `class HttpError extends Error { status; code }`. `toWebRequest(req: IncomingMessage, origin: string) -> Request`. `sendWebResponse(res: ServerResponse, response: Response) -> Promise<void>`. Her API dosyası `GET`/`POST`/`PATCH`/`DELETE` adlı `async (request: Request) => Response` fonksiyonları dışa aktarır.
@@ -123,7 +126,7 @@ git commit -m "docs: panel ortamları ve ortam değişkenleri"
 - [ ] **Step 1: Bağımlılıkları ekle.** `dependencies`: `preact@^10`, `htm@^3`, `preact-iso@^2`, `@supabase/supabase-js@^2`. `devDependencies`: `supabase` (CLI), `@playwright/test`. `engines.node`: `"24.x"`. Betikler:
 
 ```json
-"test": "node --test \"*.test.js\" \"api/**/*.test.js\" \"panel/**/*.test.js\" \"scripts/**/*.test.js\"",
+"test": "node --test \"*.test.js\" \"server/**/*.test.js\" \"panel/**/*.test.js\" \"scripts/**/*.test.js\"",
 "build": "node scripts/fetch-release.mjs && vite build",
 "check:build": "node scripts/check-build.mjs",
 "db:start": "supabase start", "db:reset": "supabase db reset", "test:db": "supabase test db",
@@ -135,7 +138,7 @@ git commit -m "docs: panel ortamları ve ortam değişkenleri"
 - [ ] **Step 2: Başarısız testleri yaz.**
 
 ```js
-// api/_lib/node-adapter.test.js
+// server/lib/node-adapter.test.js
 test('toWebRequest keeps method, path, query, headers and body', async () => { /* sahte IncomingMessage: POST /api/panel/x?a=1, authorization başlığı, {"k":1} gövdesi */
   assert.equal(request.method, 'POST');
   assert.equal(new URL(request.url).pathname, '/api/panel/x');
@@ -144,7 +147,7 @@ test('toWebRequest keeps method, path, query, headers and body', async () => { /
   assert.deepEqual(await request.json(), { k: 1 });
 });
 test('sendWebResponse copies status, headers and body', ...); // 201, x-test: 1, "ok"
-// api/_lib/http.test.js
+// server/lib/http.test.js
 test('json sets no-store and content type', ...); // cache-control === 'no-store', content-type application/json; charset=utf-8
 test('readJson rejects broken json with 400 bad_json', ...);
 // site-integrity.test.js
@@ -164,14 +167,14 @@ test('panel is not a public page and robots disallow panel and api', () => {
   - `panel/index.html`: `<html lang="tr">`, viewport, `<meta name="robots" content="noindex, nofollow">`, `<title>AIR FORCE Panel</title>`, `<div id="app"></div>`, `<script type="module" src="/panel/src/main.js">`.
   - `panel/src/main.js`: `render(html\`<${App} />\`, document.getElementById('app'))`. `app.js` bu görevde "Panel hazırlanıyor" yazan tek bir ekran gösterir.
   - `panel/src/panel.css`: site tokenlarıyla (`--navy`, `--gold`, `--silver`) yazılır. Font dosyaları `/assets/fonts/` altından `@font-face` ile yüklenir. En küçük dokunma alanı `min-height: 44px`.
-  - `api/panel/health.js`: `GET` → `json({ ok: true })`.
+  - `server/panel/health.js`: `GET` → `json({ ok: true })`.
   - `.gitignore`: `.release/`, `/public/assets/news/`, `/gunluk/*/` (yalnız alt klasörler; `gunluk/index.html` repoda kalır), `/e2e/.results/`, `supabase/.temp/`.
 - [ ] **Step 5: `scripts/check-build.mjs` yaz.** `dist/` altında `dist/panel/` dışındaki her `.html` dosyasında `<script ... src="X">` bağlantılarını bulur. `X` dosyasının içinde `supabase` veya `preact` dizesi varsa adı yazar ve `exit 1` ile çıkar. Ayrıca `dist/` altındaki hiçbir dosyada `DRAFT_MARKER_DO_NOT_SHIP` dizesi olmamalı. Bu dize Görev 8 fikstüründe taslak sürüme konur.
 - [ ] **Step 6: Doğrula.** `npm test` PASS. `npm run build && npm run check:build` → `ok` ve çıkış kodu 0. `npm run dev` ile `http://127.0.0.1:5173/panel/haberler/` adresi panel kabuğunu açar. `curl -s http://127.0.0.1:5173/api/panel/health` → `{"ok":true}`.
 - [ ] **Step 7: Commit**
 
 ```bash
-git add -A package.json package-lock.json vite.config.js .gitignore panel api scripts supabase/config.toml seo-utils.js site-integrity.test.js
+git add -A package.json package-lock.json vite.config.js .gitignore panel server scripts supabase/config.toml seo-utils.js site-integrity.test.js
 git commit -m "feat(panel): ayrı panel girişi, yerel API ara katmanı ve yapı denetimi"
 ```
 
@@ -224,8 +227,8 @@ git commit -m "feat(panel): üyelik, alt ekip ve yetki şeması; RLS testleri"
 ### Task 3: Davet, kabul ve üyelik yönetimi API'si
 
 **Files:**
-- Create: `api/_lib/env.js`, `api/_lib/supabase.js`, `api/_lib/auth.js`, `api/_lib/invite-token.js`, `api/panel/invitations.js`, `api/panel/accept-invite.js`, `api/panel/members.js`, `supabase/migrations/20261201000200_accept_invitation.sql`
-- Test: `api/_lib/invite-token.test.js`, `api/_lib/auth.test.js`, `api/panel/invitations.integration.test.js`
+- Create: `server/lib/env.js`, `server/lib/supabase.js`, `server/lib/auth.js`, `server/lib/invite-token.js`, `server/panel/invitations.js`, `server/panel/accept-invite.js`, `server/panel/members.js`, `supabase/migrations/20261201000200_accept_invitation.sql`
+- Test: `server/lib/invite-token.test.js`, `server/lib/auth.test.js`, `server/panel/invitations.integration.test.js`
 
 **Interfaces:**
 - Consumes: Görev 2 tabloları, `json`, `problem`, `readJson`, `HttpError` (Görev 1).
@@ -268,7 +271,7 @@ test('requireMember: missing grant → 403 forbidden', ...);
 
 Entegrasyon testi (`*.integration.test.js`) `SUPABASE_URL` `127.0.0.1` değilse `test.skip` olur. Senaryolar: admin davet açar, link döner. Kabulde yanlış e-posta `email_mismatch` verir. Doğru e-posta ile `members` satırı ve alt ekipler oluşur. Aynı token ikinci kez `invite_used` verir. Süresi geçmiş davet `invite_expired` verir. Admin olmayan biri davet açmaya çalışınca 403 alır.
 
-- [ ] **Step 2: Çalıştır.** `npm test` FAIL. `npx supabase start` açıkken `node --test api/panel/invitations.integration.test.js` FAIL.
+- [ ] **Step 2: Çalıştır.** `npm test` FAIL. `npx supabase start` açıkken `node --test server/panel/invitations.integration.test.js` FAIL.
 - [ ] **Step 3: Uygula.**
   - Kabul akışı sırası: hash ile davet bulunur → `inviteProblem` kontrol edilir → e-posta küçük harfe çevrilip davetteki adresle karşılaştırılır → `auth.admin.listUsers` ile kullanıcı aranır, yoksa `auth.admin.createUser({ email, email_confirm: true })` → `members` upsert (`status: 'active'`, `season: current_season`) → `subteam_members` ve `member_grants` yazılır → `used_at` ve `used_by` doldurulur. Davet satırı `select ... for update` ile kilitlenerek tek kullanım garanti edilir. Bunun için `app.accept_invitation(p_hash text, p_email text, p_user uuid) returns void` SQL fonksiyonu `20261201000200_accept_invitation.sql` göçünde yazılır ve yalnız `service_role` çağırabilir. Hata kodlarını (`invite_expired` vb.) `raise exception` ile verir.
   - Üye kapatma (`status: 'inactive'`) sırasında `deactivated_at` yazılır ve `auth.admin.updateUserById(id, { ban_duration: '876000h' })` çağrılır. Böylece yenileme jetonu da çalışmaz. Yeniden açmada `ban_duration: 'none'` kullanılır.
@@ -534,8 +537,8 @@ test('news section is labelled Haberler and News but keeps journal urls', ...); 
 ### Task 9: Yayın API'si, kuyruk ilerletme ve canlı doğrulama
 
 **Files:**
-- Create: `api/_lib/verify-live.js`, `api/_lib/release-runner.js`, `api/_lib/public-media.js`, `api/panel/publish.js`, `api/panel/publish-status.js`
-- Test: `api/_lib/verify-live.test.js`, `api/_lib/release-runner.test.js`, `api/panel/publish.integration.test.js`
+- Create: `server/lib/verify-live.js`, `server/lib/release-runner.js`, `server/lib/public-media.js`, `server/panel/publish.js`, `server/panel/publish-status.js`
+- Test: `server/lib/verify-live.test.js`, `server/lib/release-runner.test.js`, `server/panel/publish.integration.test.js`
 
 **Interfaces:**
 - Consumes: `requireMember` (Görev 3), `app.start_next_release()` ve snapshot biçimi (Görev 5), `af-content-version` işareti ve `release.json` (Görev 8).
@@ -572,7 +575,7 @@ test('non-publisher gets 403', ...);
 
 - [ ] **Step 2: Çalıştır.** FAIL.
 - [ ] **Step 3: Uygula.** API bütün yazmalar için `adminClient()` kullanır. İstek sahibinin yetkisi önce `requireMember(request, { grant: 'publisher' })` ile doğrulanır (§13). Sahte canlı site testi için `PUBLIC_SITE_URL` sahte sunucuya yönlendirilir.
-- [ ] **Step 4: Doğrula.** `npm test` PASS. `node --test api/panel/publish.integration.test.js` PASS.
+- [ ] **Step 4: Doğrula.** `npm test` PASS. `node --test server/panel/publish.integration.test.js` PASS.
 - [ ] **Step 5: Commit** `feat(panel): tekil yayın istekleri, sıralı derleme ve canlı sürüm doğrulaması`
 
 ---
