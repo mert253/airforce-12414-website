@@ -77,7 +77,7 @@ create or replace function tests.as_postgres() returns void
 language plpgsql
 as $$
 begin
-  perform set_config('request.jwt.claims', '', true);
+  perform set_config('request.jwt.claims', '{}', true);
   reset role;
 end;
 $$;

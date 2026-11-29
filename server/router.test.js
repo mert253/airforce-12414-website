@@ -59,3 +59,10 @@ test('any other error becomes 500 internal_error without leaking the message', a
   assert.doesNotMatch(JSON.stringify(body), /secret detail/);
   assert.equal(console.error.mock.callCount(), 1);
 });
+
+test('the panel endpoints of the member API are registered', async () => {
+  const { routes } = await import('./router.js');
+  for (const name of ['health', 'invitations', 'accept-invite', 'members']) {
+    assert.equal(typeof routes[name], 'function', name);
+  }
+});

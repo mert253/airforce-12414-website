@@ -2,9 +2,13 @@ name: panel
 
 on:
   push:
-    branches-ignore:
-      - bakim
+    branches:
+      - main
   pull_request:
+
+concurrency:
+  group: panel-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
