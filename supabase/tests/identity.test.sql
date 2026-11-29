@@ -165,5 +165,6 @@ update public.members set status = 'inactive' where id = tests.member_id('t-lide
 select tests.as_member(tests.member_id('t-lider@example.test'));
 select is(app.leads_subteam('elektrik'), false, 'lead helper: inactive lead leads nothing');
 
+select tests.as_postgres();
 select * from finish();
 rollback;

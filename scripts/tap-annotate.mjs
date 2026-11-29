@@ -11,7 +11,7 @@ const MAX_MESSAGE = 4000;
 const assertion = /^\s*(not )?ok \d+/;
 const failing = /^\s*not ok \d+/;
 const subtest = /^\s*# Subtest:/;
-const summary = /ERROR:|FATAL:|^psql:|Dubious|No subtests run|No plan found|Parse errors|Bad plan|Looks like you|Failed \d+\/\d+|Result: FAIL/;
+const summary = /ERROR:|FATAL:|Dubious|No subtests run|No plan found|Parse errors|Bad plan|Looks like you|Failed \d+\/\d+|Result: FAIL/;
 
 export function escapeAnnotation(text) {
   return text.replaceAll('%', '%25').replaceAll('\r', '%0D').replaceAll('\n', '%0A');
