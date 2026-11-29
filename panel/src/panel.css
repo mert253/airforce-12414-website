@@ -1,0 +1,76 @@
+/* Team panel styles. The panel is a separate entry and does not load the site CSS,
+   so the brand tokens below mirror styles.css (panel-css.test.js keeps them in sync). */
+@font-face{font-family:Barlow Condensed;font-style:normal;font-weight:700;font-display:swap;src:url(/assets/fonts/3352fdb488e19d84-s.woff2) format("woff2");unicode-range:u+0100-02ba,u+02bd-02c5,u+02c7-02cc,u+02ce-02d7,u+02dd-02ff,u+0304,u+0308,u+0329,u+1d00-1dbf,u+1e00-1e9f,u+1ef2-1eff,u+2020,u+20a0-20ab,u+20ad-20c0,u+2113,u+2c60-2c7f,u+a720-a7ff}
+@font-face{font-family:Barlow Condensed;font-style:normal;font-weight:700;font-display:swap;src:url(/assets/fonts/437e5f23c97e320c-s.p.woff2) format("woff2");unicode-range:u+00??,u+0131,u+0152-0153,u+02bb-02bc,u+02c6,u+02da,u+02dc,u+0304,u+0308,u+0329,u+2000-206f,u+20ac,u+2122,u+2191,u+2193,u+2212,u+2215,u+feff,u+fffd}
+@font-face{font-family:Inter;font-style:normal;font-weight:100 900;font-display:swap;src:url(/assets/fonts/inter-tr-22aab5870022cd3f.woff2) format("woff2");unicode-range:u+011e-011f,u+0130,u+015e-015f}
+@font-face{font-family:Inter;font-style:normal;font-weight:100 900;font-display:swap;src:url(/assets/fonts/8e9860b6e62d6359-s.woff2) format("woff2");unicode-range:u+0100-011d,u+0120-012f,u+0132-015d,u+0160-02ba,u+02bd-02c5,u+02c7-02cc,u+02ce-02d7,u+02dd-02ff,u+0304,u+0308,u+0329,u+1d00-1dbf,u+1e00-1e9f,u+1ef2-1eff,u+2020,u+20a0-20ab,u+20ad-20c0,u+2113,u+2c60-2c7f,u+a720-a7ff}
+@font-face{font-family:Inter;font-style:normal;font-weight:100 900;font-display:swap;src:url(/assets/fonts/e4af272ccee01ff0-s.p.woff2) format("woff2");unicode-range:u+00??,u+0131,u+0152-0153,u+02bb-02bc,u+02c6,u+02da,u+02dc,u+0304,u+0308,u+0329,u+2000-206f,u+20ac,u+2122,u+2191,u+2193,u+2212,u+2215,u+feff,u+fffd}
+
+:root {
+  --navy: #08182c;
+  --navy-light: #10263f;
+  --gold: #dfbb72;
+  --gold-hover: #edcc8e;
+  --silver: #f2f3f5;
+  --paper: #ffffff;
+  --ink: #152339;
+  --muted: #5e6978;
+  --line: #dce0e5;
+  --focus: #a9792d;
+
+  --font-display: "Barlow Condensed", "Arial Narrow", sans-serif;
+  --font-body: Inter, system-ui, sans-serif;
+  --fs-small: 14px;
+  --fs-body: 16px;
+  --fs-h1: clamp(32px, 4vw, 48px);
+
+  --space-2: 8px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --radius-control: 4px;
+  --touch-min: 44px;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html, body { margin: 0; }
+
+body {
+  min-height: 100vh;
+  background: var(--silver);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: var(--fs-body);
+  line-height: 1.5;
+}
+
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+button, a, input, select, textarea { min-height: var(--touch-min); font: inherit; }
+
+.panel-screen {
+  display: grid;
+  place-content: center;
+  gap: var(--space-2);
+  min-height: 100vh;
+  padding: var(--space-6) var(--space-4);
+  background: var(--navy);
+  color: var(--silver);
+  text-align: center;
+}
+
+.panel-brand {
+  margin: 0;
+  color: var(--gold);
+  font-family: var(--font-display);
+  font-size: var(--fs-small);
+  font-weight: 700;
+}
+
+.panel-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--fs-h1);
+  font-weight: 700;
+  line-height: 1.1;
+}

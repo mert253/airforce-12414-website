@@ -22,7 +22,7 @@ export function normalizeSiteUrl(siteUrl) {
 
 export function generateRobotsTxt(siteUrl = '') {
   const origin = normalizeSiteUrl(siteUrl);
-  const lines = ['User-agent: *', 'Allow: /'];
+  const lines = ['User-agent: *', 'Allow: /', 'Disallow: /panel/', 'Disallow: /api/'];
   if (origin) lines.push('', `Sitemap: ${origin}/sitemap.xml`);
   return `${lines.join('\n')}\n`;
 }

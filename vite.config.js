@@ -2,7 +2,9 @@ import { resolve } from 'node:path';
 import { readFile } from 'node:fs/promises';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { defineConfig } from 'vite';
+import { pathToFileURL } from 'node:url';
+import { defineConfig, loadEnv } from 'vite';
+import { toWebRequest, sendWebResponse } from './server/lib/node-adapter.js';
 import { pages, renderPage } from './site-pages.js';
 import { siteConfig } from './site-config.js';
 import { rebuildNeededFrom, selectUpcomingEvent } from './season-utils.js';
@@ -24,12 +26,45 @@ for (const page of pages) {
   }
 }
 
+// Team panel: /api/panel/* goes to the hosting-independent router; /panel/* deep links get the panel shell.
+function panelMiddleware({ loadRouter, loadPanelHtml }) {
+  return async (request, response, next) => {
+    let url;
+    try { url = new URL(request.url, 'http://localhost'); }
+    catch { return next(); }
+    const { pathname } = url;
+    try {
+      if (pathname === '/api/panel' || pathname.startsWith('/api/panel/')) {
+        const { handleApiRequest } = await loadRouter();
+        const origin = `http://${request.headers.host || '127.0.0.1'}`;
+        return await sendWebResponse(response, await handleApiRequest(toWebRequest(request, origin), process.env));
+      }
+      if (!['GET', 'HEAD'].includes(request.method)) return next();
+      if (pathname === '/panel') {
+        response.statusCode = 301;
+        response.setHeader('Location', `/panel/${url.search}`);
+        return response.end();
+      }
+      if (pathname.startsWith('/panel/') && !/\.[^/]+$/.test(pathname) && request.headers.accept?.includes('text/html')) {
+        const html = await loadPanelHtml();
+        response.statusCode = 200;
+        response.setHeader('Content-Type', 'text/html; charset=utf-8');
+        response.setHeader('Cache-Control', 'no-store');
+        return response.end(request.method === 'HEAD' ? undefined : html);
+      }
+    } catch (error) { return next(error); }
+    next();
+  };
+}
+
 function notFoundMiddleware(loadHtml) {
   return async (request, response, next) => {
     if (!['GET', 'HEAD'].includes(request.method) || !request.headers.accept?.includes('text/html')) return next();
     let pathname;
     try { pathname = decodeURIComponent(new URL(request.url, 'http://localhost').pathname); }
     catch { return next(); }
+    // Panel files (e.g. /panel/preview.html) are served as-is; panel deep links are handled above.
+    if (pathname.startsWith('/panel/')) return next();
     if (pages.some((page) => !page.hidden && [page.path, `/${page.file}`].includes(pathname))) return next();
     const canonical = pages.find(page => !page.hidden && page.path !== '/' && page.path === `${pathname}/`);
     if (canonical) {
@@ -49,57 +84,74 @@ function notFoundMiddleware(loadHtml) {
   };
 }
 
-export default defineConfig({
-  appType: 'mpa',
-  plugins: [{
-    name: 'air-force-pages',
-    configureServer(server) {
-      server.middlewares.use((request, response, next) => {
-        if (request.url === '/robots.txt') {
-          response.setHeader('Content-Type', 'text/plain; charset=utf-8');
-          return response.end(generateRobotsTxt(siteConfig.siteUrl));
-        }
-        if (request.url === '/sitemap.xml') {
-          const xml = generateSitemapXml(pages, siteConfig.siteUrl);
-          if (xml) {
-            response.setHeader('Content-Type', 'application/xml; charset=utf-8');
-            return response.end(xml);
+const panelEntries = ['panel/index.html', 'panel/preview.html'];
+
+export default defineConfig(({ mode }) => {
+  // Local panel API reads its settings (SUPABASE_*, DEPLOY_HOOK_URL…) from process.env; shell values win.
+  Object.assign(process.env, loadEnv(mode, import.meta.dirname, ''));
+  return {
+    appType: 'mpa',
+    plugins: [{
+      name: 'air-force-pages',
+      configureServer(server) {
+        server.middlewares.use(panelMiddleware({
+          loadRouter: () => server.ssrLoadModule('/server/router.js'),
+          loadPanelHtml: async () => {
+            const template = await readFile(resolve(server.config.root, 'panel/index.html'), 'utf8');
+            return server.transformIndexHtml('/panel/index.html', template);
+          },
+        }));
+        server.middlewares.use((request, response, next) => {
+          if (request.url === '/robots.txt') {
+            response.setHeader('Content-Type', 'text/plain; charset=utf-8');
+            return response.end(generateRobotsTxt(siteConfig.siteUrl));
           }
-        }
-        next();
-      });
-      server.middlewares.use(notFoundMiddleware(async (file) => {
-        const template = await readFile(resolve(server.config.root, file), 'utf8');
-        return server.transformIndexHtml(`/${file}`, template);
-      }));
-    },
-    configurePreviewServer(server) {
-      server.middlewares.use(notFoundMiddleware(file =>
-        readFile(resolve(server.config.root, server.config.build.outDir, file), 'utf8')));
-    },
-    buildStart() {
-      const event = selectUpcomingEvent(siteConfig.events);
-      const stale = rebuildNeededFrom(siteConfig.events);
-      console.log(event
-        ? `Sezon: yaklaşan etkinlik "${event.title}" (${event.date}). Etkinlik menüsü, ana sayfa paneli ve şemalar ${stale} tarihinden itibaren eskir; o gün siteyi yeniden derleyin.`
-        : 'Sezon: yaklaşan etkinlik yok; takvim değişince (yeni etkinlik ya da yeni yıl) yeniden derleyin.');
-    },
-    transformIndexHtml: {
-      order: 'pre',
-      handler(html, context) {
-        const page = pages.find(({ file }) => resolve(import.meta.dirname, file) === resolve(context.filename));
-        return page ? renderPage(html, page) : html;
+          if (request.url === '/sitemap.xml') {
+            const xml = generateSitemapXml(pages, siteConfig.siteUrl);
+            if (xml) {
+              response.setHeader('Content-Type', 'application/xml; charset=utf-8');
+              return response.end(xml);
+            }
+          }
+          next();
+        });
+        server.middlewares.use(notFoundMiddleware(async (file) => {
+          const template = await readFile(resolve(server.config.root, file), 'utf8');
+          return server.transformIndexHtml(`/${file}`, template);
+        }));
+      },
+      configurePreviewServer(server) {
+        server.middlewares.use(panelMiddleware({
+          loadRouter: () => import(pathToFileURL(resolve(import.meta.dirname, 'server/router.js')).href),
+          loadPanelHtml: () => readFile(resolve(server.config.root, server.config.build.outDir, 'panel/index.html'), 'utf8'),
+        }));
+        server.middlewares.use(notFoundMiddleware(file =>
+          readFile(resolve(server.config.root, server.config.build.outDir, file), 'utf8')));
+      },
+      buildStart() {
+        const event = selectUpcomingEvent(siteConfig.events);
+        const stale = rebuildNeededFrom(siteConfig.events);
+        console.log(event
+          ? `Sezon: yaklaşan etkinlik "${event.title}" (${event.date}). Etkinlik menüsü, ana sayfa paneli ve şemalar ${stale} tarihinden itibaren eskir; o gün siteyi yeniden derleyin.`
+          : 'Sezon: yaklaşan etkinlik yok; takvim değişince (yeni etkinlik ya da yeni yıl) yeniden derleyin.');
+      },
+      transformIndexHtml: {
+        order: 'pre',
+        handler(html, context) {
+          const page = pages.find(({ file }) => resolve(import.meta.dirname, file) === resolve(context.filename));
+          return page ? renderPage(html, page) : html;
+        },
+      },
+      generateBundle() {
+        this.emitFile({ type: 'asset', fileName: 'robots.txt', source: generateRobotsTxt(siteConfig.siteUrl) });
+        const sitemap = generateSitemapXml(pages, siteConfig.siteUrl);
+        if (sitemap) this.emitFile({ type: 'asset', fileName: 'sitemap.xml', source: sitemap });
+      },
+    }],
+    build: {
+      rolldownOptions: {
+        input: [...pages.map(({ file }) => file), ...panelEntries].map(file => resolve(import.meta.dirname, file)),
       },
     },
-    generateBundle() {
-      this.emitFile({ type: 'asset', fileName: 'robots.txt', source: generateRobotsTxt(siteConfig.siteUrl) });
-      const sitemap = generateSitemapXml(pages, siteConfig.siteUrl);
-      if (sitemap) this.emitFile({ type: 'asset', fileName: 'sitemap.xml', source: sitemap });
-    },
-  }],
-  build: {
-    rolldownOptions: {
-      input: pages.map(({ file }) => resolve(import.meta.dirname, file)),
-    },
-  },
+  };
 });

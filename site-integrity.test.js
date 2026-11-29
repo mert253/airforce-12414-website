@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto';
 import { resolve } from 'node:path';
 import { pages, renderPage } from './site-pages.js';
 import { siteConfig } from './site-config.js';
-import { generateSitemapXml } from './seo-utils.js';
+import { generateRobotsTxt, generateSitemapXml } from './seo-utils.js';
 import { buildContentRoutes, renderContent } from './content-pages.js';
 
 const root = import.meta.dirname;
@@ -535,4 +535,9 @@ test('KVKK pages are in the sitemap with hreflang alternates', () => {
   const xml = generateSitemapXml(pages.filter(page => !page.hidden && !page.noindex), siteConfig.siteUrl);
   for (const url of ['https://team12414.com/kvkk/', 'https://team12414.com/en/personal-data-protection/']) assert.ok(xml.includes(`<loc>${url}</loc>`), url);
   assert.ok(xml.includes('hreflang="en" href="https://team12414.com/en/personal-data-protection/"'));
+});
+
+test('panel is not a public page and robots disallow panel and api', () => {
+  assert.ok(!pages.some(page => page.path.startsWith('/panel/')));
+  assert.match(generateRobotsTxt('https://team12414.com'), /Disallow: \/panel\/\nDisallow: \/api\//);
 });

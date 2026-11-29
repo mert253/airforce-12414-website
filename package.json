@@ -3,14 +3,30 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": "24.x"
+  },
   "scripts": {
     "dev": "vite --host 127.0.0.1",
-    "build": "vite build",
-    "test": "node --test *.test.js",
+    "build": "node scripts/fetch-release.mjs && vite build",
+    "test": "node --test \"*.test.js\" \"server/**/*.test.js\" \"panel/**/*.test.js\" \"scripts/**/*.test.js\"",
     "preview": "vite preview --host 127.0.0.1",
-    "check:deploy": "node scripts/check-deploy.mjs"
+    "check:build": "node scripts/check-build.mjs",
+    "check:deploy": "node scripts/check-deploy.mjs",
+    "db:start": "supabase start",
+    "db:reset": "supabase db reset",
+    "test:db": "supabase test db",
+    "test:e2e": "playwright test -c e2e/playwright.config.js"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.1",
+    "supabase": "^3.4.0",
     "vite": "^8.3.7"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.119.2",
+    "htm": "^3.1.1",
+    "preact": "^10.29.8",
+    "preact-iso": "^2.12.2"
   }
 }

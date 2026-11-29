@@ -8,3 +8,8 @@ dist/
 .env*
 !.env.example
 *.log
+.release/
+/public/assets/news/
+/gunluk/*/
+/e2e/.results/
+supabase/.temp/

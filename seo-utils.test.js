@@ -13,12 +13,11 @@ test('normalizeSiteUrl accepts only valid HTTPS origins', () => {
 
 test('generateRobotsTxt omits sitemap when siteUrl is empty and includes it when set', () => {
   const local = generateRobotsTxt('');
-  assert.match(local, /User-agent: \*/);
-  assert.match(local, /Allow: \//);
+  assert.equal(local, 'User-agent: *\nAllow: /\nDisallow: /panel/\nDisallow: /api/\n');
   assert.doesNotMatch(local, /Sitemap:/);
 
   const live = generateRobotsTxt('https://air-force-12414-v2.vercel.app');
-  assert.match(live, /Sitemap: https:\/\/air-force-12414-v2\.vercel\.app\/sitemap\.xml/);
+  assert.equal(live, 'User-agent: *\nAllow: /\nDisallow: /panel/\nDisallow: /api/\n\nSitemap: https://air-force-12414-v2.vercel.app/sitemap.xml\n');
 });
 
 test('generateSitemapXml includes only indexable pages with TR/EN hreflang alternates', () => {
