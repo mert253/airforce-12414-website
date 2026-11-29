@@ -1,0 +1,83 @@
+-- Shared pgTAP helpers. Included with `\ir _helpers.psql` inside each test transaction,
+-- so the `tests` schema and every row created here are rolled back with the test.
+-- Not a test file itself: `supabase test db` only runs *.sql / *.pg files.
+
+create schema if not exists tests;
+grant usage on schema tests to anon, authenticated;
+
+-- Creates an auth.users row and an active member of the current season with the given
+-- grants and subteams (`[{"slug":"elektrik","isLead":false}]`). Returns the member id.
+create or replace function tests.create_member(
+  p_email text,
+  p_grants public.grant_kind[] default '{}',
+  p_subteams jsonb default '[]'
+) returns uuid
+language plpgsql
+as $$
+declare
+  v_id uuid := gen_random_uuid();
+  v_grant public.grant_kind;
+  v_team jsonb;
+begin
+  insert into auth.users (instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
+                          raw_app_meta_data, raw_user_meta_data, created_at, updated_at)
+  values ('00000000-0000-0000-0000-000000000000', v_id, 'authenticated', 'authenticated', p_email, '',
+          now(), '{"provider":"email","providers":["email"]}', '{}', now(), now());
+
+  insert into public.members (id, email, display_name, season)
+  values (v_id, p_email, split_part(p_email, '@', 1), app.current_season());
+
+  foreach v_grant in array coalesce(p_grants, '{}') loop
+    insert into public.member_grants (member_id, "grant") values (v_id, v_grant);
+  end loop;
+
+  for v_team in select * from jsonb_array_elements(coalesce(p_subteams, '[]')) loop
+    insert into public.subteam_members (member_id, subteam, is_lead)
+    values (v_id, v_team ->> 'slug', coalesce((v_team ->> 'isLead')::boolean, false));
+  end loop;
+
+  return v_id;
+end;
+$$;
+
+-- Looks a member up by e-mail regardless of the current role (RLS would hide other rows),
+-- so assertions can name members inside dollar-quoted SQL strings.
+create or replace function tests.member_id(p_email text) returns uuid
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select m.id from public.members m where m.email = p_email
+$$;
+
+-- Acts as a signed-in user: the `authenticated` role with a JWT whose `sub` is the member id.
+create or replace function tests.as_member(p_id uuid) returns void
+language plpgsql
+as $$
+begin
+  perform set_config('request.jwt.claims',
+                     json_build_object('sub', p_id, 'role', 'authenticated')::text, true);
+  set local role authenticated;
+end;
+$$;
+
+-- Acts as a visitor without a session.
+create or replace function tests.as_anon() returns void
+language plpgsql
+as $$
+begin
+  perform set_config('request.jwt.claims', json_build_object('role', 'anon')::text, true);
+  set local role anon;
+end;
+$$;
+
+-- Back to the connecting role (postgres) for setup between assertions.
+create or replace function tests.as_postgres() returns void
+language plpgsql
+as $$
+begin
+  perform set_config('request.jwt.claims', '', true);
+  reset role;
+end;
+$$;

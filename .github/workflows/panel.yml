@@ -1,0 +1,86 @@
+name: panel
+
+on:
+  push:
+    branches-ignore:
+      - bakim
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - run: npm run check:build
+
+  db:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.4.0
+
+      - name: Start Supabase
+        id: start
+        run: |
+          set -o pipefail
+          supabase start -x studio,edge-runtime,logflare,vector,imgproxy,supavisor,mailpit 2>&1 \
+            | grep -vE '(KEY|SECRET|JWT|PASSWORD|sb_secret_|sb_publishable_)' | tee start.log
+      - name: Annotate start failure
+        if: failure() && steps.start.outcome == 'failure'
+        run: node scripts/tap-annotate.mjs "supabase start" start.log
+
+      - name: pgTAP
+        id: pgtap
+        run: |
+          set -o pipefail
+          supabase test db 2>&1 | tee pgtap.log
+      - name: Annotate pgTAP failures
+        if: failure() && steps.pgtap.outcome == 'failure'
+        run: node scripts/tap-annotate.mjs pgTAP pgtap.log
+
+      - name: Export local Supabase environment
+        run: |
+          supabase status -o env > status.env 2>/dev/null
+          value() { grep -E "^$1=" status.env | head -n 1 | cut -d= -f2- | sed -e 's/^"//' -e 's/"$//'; }
+          url="$(value API_URL)"
+          publishable="$(value PUBLISHABLE_KEY)"; [ -n "$publishable" ] || publishable="$(value ANON_KEY)"
+          secret="$(value SECRET_KEY)"; [ -n "$secret" ] || secret="$(value SERVICE_ROLE_KEY)"
+          if [ -z "$url" ] || [ -z "$publishable" ] || [ -z "$secret" ]; then
+            echo "::error title=supabase status::missing API_URL/key in status output; names: $(cut -d= -f1 status.env | tr '\n' ' ')"
+            rm -f status.env
+            exit 1
+          fi
+          echo "::add-mask::$publishable"
+          echo "::add-mask::$secret"
+          {
+            echo "SUPABASE_URL=$url"
+            echo "SUPABASE_PUBLISHABLE_KEY=$publishable"
+            echo "SUPABASE_SECRET_KEY=$secret"
+          } >> "$GITHUB_ENV"
+          rm -f status.env
+
+      - run: npm ci
+      - name: Integration tests
+        id: integration
+        run: |
+          set -o pipefail
+          node --test --test-reporter=tap "server/**/*.integration.test.js" 2>&1 | tee integration.log
+      - name: Annotate integration failures
+        if: failure() && steps.integration.outcome == 'failure'
+        run: node scripts/tap-annotate.mjs integration integration.log
