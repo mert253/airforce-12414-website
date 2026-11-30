@@ -88,6 +88,23 @@ test('advanceQueue: makes queued covers public before starting the release', asy
   assert.deepEqual(query.filter(([method]) => method === 'eq'), [['eq', 'status', 'queued'], ['eq', 'kind', 'publish']]);
 });
 
+test('advanceQueue: a cover step that throws does not block start_next_release', async () => {
+  const admin = fakeAdmin({ rpc: { start_next_release: newRelease(9) } });
+  const original = console.error;
+  console.error = () => {};
+  let result;
+  try {
+    result = await advanceQueue(admin, env, {
+      fetchImpl: hook().fetchImpl,
+      ensureCovers: async () => { throw new Error('cover download failed: x'); },
+    });
+  } finally {
+    console.error = original;
+  }
+  assert.deepEqual(result, { releaseId: 9, status: 'building' });
+  assert.equal(admin.rpcCalls('start_next_release').length, 1);
+});
+
 test('advanceQueue: POSTs the deploy hook without a body and records the trigger time', async () => {
   const admin = fakeAdmin({ rpc: { start_next_release: newRelease(7) } });
   const { calls, fetchImpl } = hook(201);
@@ -229,6 +246,63 @@ test('checkInFlight: still pending after 15 minutes → failed with build_timeou
   await checkInFlight(admin, env, NOW, { fetchImpl: site(4).fetchImpl, ensureCovers: noop, cleanup: noop });
   assert.deepEqual(admin.rpcCalls('finish_release'), [{ p_release: 5, p_status: 'failed', p_error: 'build_timeout' }]);
   assert.equal(admin.rpcCalls('start_next_release').length, 1);
+});
+
+// After a failed live check the site may serve the failed release: rebuild the restored
+// live snapshot once, before the queue gets its next release.
+function orderedSite(liveRelease, pages, order, hookStatus = 200) {
+  return async (url, init) => {
+    const { pathname } = new URL(url);
+    if (String(url).startsWith(HOOK)) { order.push(`hook:${init.method}`); return new Response('', { status: hookStatus }); }
+    if (pathname === '/release.json') return new Response(JSON.stringify({ releaseId: liveRelease }), { status: 200 });
+    return pages[pathname] ? new Response(pages[pathname], { status: 200 }) : new Response('', { status: 404 });
+  };
+}
+
+function orderedAdmin(admin, order) {
+  const rpc = admin.rpc.bind(admin);
+  admin.rpc = async (name, args) => { order.push(name); return rpc(name, args); };
+  return admin;
+}
+
+for (const [name, live, pages, release, error] of [
+  ['live_mismatch', 5, { '/gunluk/x/': page('v0') }, building(), 'live_mismatch:/gunluk/x/'],
+  ['unexpected_release', 6, {}, building(), 'unexpected_release'],
+  ['build_timeout', 4, {}, building({ triggered_at: '2026-12-01T09:40:00.000Z' }), 'build_timeout'],
+]) {
+  test(`checkInFlight: ${name} → restore build POSTed once, after finish_release and before advanceQueue`, async () => {
+    const order = [];
+    const admin = orderedAdmin(inFlightAdmin({ release }), order);
+    await checkInFlight(admin, env, NOW, { fetchImpl: orderedSite(live, pages, order), ensureCovers: noop, cleanup: noop });
+    assert.deepEqual(admin.rpcCalls('finish_release'), [{ p_release: 5, p_status: 'failed', p_error: error }]);
+    assert.deepEqual(order, ['claim_release_check', 'finish_release', 'hook:POST', 'start_next_release']);
+  });
+}
+
+test('checkInFlight: a failing restore build is logged without the URL and changes nothing else', async () => {
+  const order = [];
+  const logged = [];
+  const admin = orderedAdmin(inFlightAdmin(), order);
+  const original = console.error;
+  console.error = (...args) => logged.push(args.map(String).join(' '));
+  try {
+    await checkInFlight(admin, env, NOW, {
+      fetchImpl: orderedSite(5, { '/gunluk/x/': page('v0') }, order, 500), ensureCovers: noop, cleanup: noop,
+    });
+  } finally {
+    console.error = original;
+  }
+  assert.deepEqual(order, ['claim_release_check', 'finish_release', 'hook:POST', 'start_next_release']);
+  assert.deepEqual(admin.rpcCalls('finish_release'), [{ p_release: 5, p_status: 'failed', p_error: 'live_mismatch:/gunluk/x/' }]);
+  assert.equal(logged.length, 1, 'the failed restore build is logged');
+  assert.ok(!logged.join(' ').includes('SECRET-HOOK-TOKEN'));
+});
+
+test('checkInFlight: live → no restore build', async () => {
+  const order = [];
+  const admin = orderedAdmin(inFlightAdmin(), order);
+  await checkInFlight(admin, env, NOW, { fetchImpl: orderedSite(5, { '/gunluk/x/': page('v1') }, order), ensureCovers: noop, cleanup: noop });
+  assert.ok(!order.includes('hook:POST'));
 });
 
 test('checkInFlight: withdraw requests are checked as absent pages', async () => {

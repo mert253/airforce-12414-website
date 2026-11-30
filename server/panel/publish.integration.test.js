@@ -335,6 +335,11 @@ test('a build that does not show the version fails, names the page and rolls bac
   hook.mode = 'stale';
   const request = await publish(liveArticle.id, 'tr', v3);
   assert.equal(request.body.status, 'building');
+  const brokenRelease = site.releaseId;
+  assert.ok(brokenRelease > lastLive, 'the broken build is live on the fake site');
+  const hooksBefore = hook.calls;
+  // The restore build after the failed check is a real build of the restored snapshot.
+  hook.mode = 'build';
   const report = await status([request.body.requestId]);
   const row = byId(report, request.body.requestId);
   assert.equal(row.status, 'failed');
@@ -342,8 +347,36 @@ test('a build that does not show the version fails, names the page and rolls bac
   assert.equal(row.message, `Canlı sayfada beklenen sürüm görünmedi: /gunluk/${liveArticle.slug}/`);
   assert.equal((await buildSnapshot()).releaseId, lastLive);
   assert.equal(await liveVersion(liveArticle.id, 'tr'), liveArticle.versionId);
+  assert.equal(hook.calls, hooksBefore + 1, 'one restore build was triggered');
+  assert.equal(site.releaseId, lastLive, 'the site is rebuilt from the previous live release');
+  assert.equal(site.pages.get(`/gunluk/${liveArticle.slug}/`), liveArticle.versionId);
+  assert.ok(!report.text.includes('TEST-HOOK-SECRET'));
+});
+
+test('a cover whose private original is missing fails only its own request', { skip }, async () => {
   hook.mode = 'build';
-  applySnapshot(await buildSnapshot());
+  const admin = service();
+  const { data: asset, error } = await admin.from('media_assets').insert({
+    private_path: `drafts/${PUBLISHER_ID}/${crypto.randomUUID()}.webp`, mime: 'image/webp', width: 1200, height: 800,
+    uploaded_by: PUBLISHER_ID,
+  }).select('id').single();
+  assert.equal(error, null, error?.message);
+  const approve = await state.media.client.from('media_assets')
+    .update({ visibility: 'approved_external', consent_ref: 'VELI-IZIN-2' }).eq('id', asset.id).select('id');
+  assert.equal(approve.error, null, approve.error?.message);
+
+  const broken = await article('kayip-kapak');
+  const brokenRequest = await publish(broken.id, 'tr', await version(broken.id, 'tr', { title: 'Kayıp kapak', cover: asset.id }));
+  assert.equal(brokenRequest.status, 202, brokenRequest.text);
+  assert.equal(brokenRequest.body.status, 'failed');
+  const report = await status([brokenRequest.body.requestId]);
+  assert.equal(report.status, 200, report.text);
+  assert.equal(byId(report, brokenRequest.body.requestId).error, 'cover_not_public');
+
+  const fine = await article('saglam');
+  const fineRequest = await publish(fine.id, 'tr', await version(fine.id, 'tr', { title: 'Sağlam' }));
+  assert.equal(fineRequest.status, 202, fineRequest.text);
+  assert.equal(byId(await status([fineRequest.body.requestId]), fineRequest.body.requestId).status, 'live');
 });
 
 test('withdrawing TR takes both languages down; EN publish works once TR is live', { skip }, async () => {

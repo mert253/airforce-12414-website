@@ -101,12 +101,26 @@ test('ensurePublicCovers does nothing for no versions, already public or unappro
   assert.deepEqual(admin.log.rpc, []);
 });
 
-test('ensurePublicCovers throws when the private original cannot be read', async () => {
+test('ensurePublicCovers skips a cover it cannot copy and still copies the others', async () => {
   const admin = fakeAdmin({
-    versions: [{ id: 'v1', cover_asset_id: ASSET }],
-    assets: [{ id: ASSET, private_path: 'missing', mime: 'image/webp', visibility: 'approved_external', public_path: null }],
+    versions: [{ id: 'v1', cover_asset_id: 'broken' }, { id: 'v2', cover_asset_id: ASSET }],
+    assets: [
+      { id: 'broken', private_path: 'missing', mime: 'image/webp', visibility: 'approved_external', public_path: null },
+      { id: ASSET, private_path: 'drafts/u/a.jpg', mime: 'image/jpeg', visibility: 'approved_external', public_path: null },
+    ],
+    files: { 'drafts/u/a.jpg': bytes },
   });
-  await assert.rejects(ensurePublicCovers(admin, ['v1']), /cover download failed/);
+  const logged = [];
+  const original = console.error;
+  console.error = (...args) => logged.push(args.map(String).join(' '));
+  try {
+    await ensurePublicCovers(admin, ['v1', 'v2']);
+  } finally {
+    console.error = original;
+  }
+  assert.deepEqual(admin.log.uploads.map((upload) => upload.path), [`news/${ASSET}-${SHA8}.jpg`]);
+  assert.deepEqual(admin.log.rpc, [['set_media_public_path', { p_asset: ASSET, p_public_path: `news/${ASSET}-${SHA8}.jpg` }]]);
+  assert.ok(logged.some((line) => line.includes('broken')), 'the skipped asset is logged by id');
 });
 
 test('cleanupPublicMedia removes unused or no longer approved public copies and clears public_path', async () => {
