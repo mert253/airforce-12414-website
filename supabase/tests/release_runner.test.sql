@@ -5,7 +5,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 \ir _helpers.psql
 
-select plan(48);
+select plan(49);
 
 -- Setup (as postgres)
 update public.members set season = app.current_season() - 1;
@@ -225,6 +225,23 @@ grant usage on schema public, app, tests to tests_rogue;
 grant select on tests.ids to tests_rogue;
 grant select, update on public.article_versions, public.media_assets to tests_rogue;
 grant execute on function app.has_grant(public.grant_kind) to tests_rogue;
+-- The triggers call auth.uid(); give tests_rogue the same access the client roles have.
+do $$
+begin
+  begin
+    grant usage on schema auth to tests_rogue;
+    grant execute on function auth.uid() to tests_rogue;
+  exception when others then
+    null;
+  end;
+  if not (has_schema_privilege('tests_rogue', 'auth', 'usage')
+          and has_function_privilege('tests_rogue', 'auth.uid()', 'execute')) then
+    grant authenticated to tests_rogue;
+  end if;
+end;
+$$;
+select ok(has_schema_privilege('tests_rogue', 'auth', 'usage') and has_function_privilege('tests_rogue', 'auth.uid()', 'execute'),
+  'tests_rogue can call auth.uid() like a client role (test precondition)');
 create policy tests_rogue_versions on public.article_versions for all to tests_rogue using (true) with check (true);
 create policy tests_rogue_media on public.media_assets for all to tests_rogue using (true) with check (true);
 with m as (
