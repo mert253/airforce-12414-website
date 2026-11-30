@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { ADMIN, acceptInvite, createInvite, noHorizontalOverflow, signIn, uniqueEmail } from './helpers.js';
+import { ADMIN, NEW_PASSWORD, acceptInvite, createInvite, noHorizontalOverflow, signIn, uniqueEmail } from './helpers.js';
 
 test('a signed-out visitor is sent to the login screen', async ({ page }) => {
   await page.goto('/panel/uyeler/');
@@ -50,6 +50,13 @@ test('deactivated member is shown inactive screen', async ({ page, browser }) =>
   await memberPage.reload();
   await expect(memberPage.getByText('Üyeliğiniz etkin değil. Takım yöneticisiyle görüşün.')).toBeVisible();
   await memberPage.getByRole('button', { name: 'Çıkış yap' }).click();
+  await expect(memberPage).toHaveURL(/\/panel\/giris\/$/);
+
+  // Signing in again: Auth refuses the banned user; the message must say why, not blame the connection.
+  await memberPage.getByLabel('E-posta').fill(email);
+  await memberPage.getByLabel('Şifre', { exact: true }).fill(NEW_PASSWORD);
+  await memberPage.getByRole('button', { name: 'Giriş yap' }).click();
+  await expect(memberPage.getByRole('alert')).toHaveText('Üyeliğiniz etkin değil. Takım yöneticisiyle görüşün.');
   await expect(memberPage).toHaveURL(/\/panel\/giris\/$/);
   await invitee.close();
 });

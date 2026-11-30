@@ -8,7 +8,7 @@ import { ApiError, apiFetch } from '../lib/api.js';
 import { reloadSession } from '../lib/session.js';
 import { Field, FormMessage } from '../components/field.js';
 import { AuthLayout } from '../components/auth-layout.js';
-import { LOGIN_ERRORS, loginErrorMessage } from './login.js';
+import { LOGIN_ERRORS, loginErrorMessage } from '../lib/auth-errors.js';
 
 const MIN_PASSWORD = 10;
 

@@ -4,18 +4,7 @@ import { useState } from 'preact/hooks';
 import { supabase } from '../lib/supabase.js';
 import { Field, FormMessage } from '../components/field.js';
 import { AuthLayout } from '../components/auth-layout.js';
-
-export const LOGIN_ERRORS = {
-  invalid: 'E-posta ya da şifre hatalı.',
-  other: 'Giriş yapılamadı. Bağlantınızı kontrol edip tekrar deneyin.',
-};
-
-export function loginErrorMessage(error) {
-  if (!error) return null;
-  return error.code === 'invalid_credentials' || /invalid login credentials/i.test(error.message || '')
-    ? LOGIN_ERRORS.invalid
-    : LOGIN_ERRORS.other;
-}
+import { LOGIN_ERRORS, loginErrorMessage } from '../lib/auth-errors.js';
 
 export function LoginScreen() {
   const [email, setEmail] = useState('');
