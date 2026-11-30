@@ -14,3 +14,5 @@ dist/
 /e2e/.results/
 supabase/.temp/
 /dist-live/
+/dist-privacy/
+/.backup/
