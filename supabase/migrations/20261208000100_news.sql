@@ -14,10 +14,11 @@
 --   A transition counts as a system transition only when BOTH hold:
 --     1. current_setting('app.system', true) = 'on', and
 --     2. current_user is not a client role (anon / authenticated).
---   The release function is security definer (owner postgres) and sets app.system with a
---   function-level SET clause, so inside it current_user = postgres and the setting is on,
---   and both revert when it returns. app.check_transition() is deliberately security
---   INVOKER, so current_user is the role that issued the UPDATE. A client can call
+--   The release function is security definer (owner postgres) and turns app.system on with
+--   set_config(..., true) for its own duration (restored before it returns; an error rolls
+--   the transaction back), so inside it current_user = postgres and the setting is on.
+--   (A function-level `SET app.system` clause is refused for non-superusers: 42501.)
+--   app.check_transition() is deliberately security INVOKER, so current_user is the role that issued the UPDATE. A client can call
 --   set_config('app.system', 'on', ...) — any role may set a custom setting — but its
 --   UPDATE still runs as `authenticated`, so condition 2 fails (pgTAP: "publisher setting
 --   app.system still cannot supersede"). A client cannot become another role: PostgREST
@@ -472,7 +473,7 @@ revoke all on function app.version_snapshot(uuid), app.build_snapshot(bigint, ti
 -- start_next_release: applies the queue to desired_live and starts one release.
 -- ---------------------------------------------------------------------------
 create function app.start_next_release() returns public.releases
-language plpgsql security definer set search_path = '' set app.system = 'on'
+language plpgsql security definer set search_path = ''
 as $$
 declare
   r public.publish_requests;
@@ -483,12 +484,15 @@ declare
   v_release public.releases;
   v_id bigint;
   v_at timestamptz := now();
+  v_prev_system text := coalesce(current_setting('app.system', true), '');
 begin
   perform pg_advisory_xact_lock(12414);
 
   if exists (select 1 from public.releases rl where rl.status = 'building') then
     return null;
   end if;
+
+  perform set_config('app.system', 'on', true);
 
   for r in select * from public.publish_requests pr where pr.status = 'queued' order by pr.id for update loop
     v_error := null;
@@ -535,6 +539,7 @@ begin
   end loop;
 
   if cardinality(v_included) = 0 then
+    perform set_config('app.system', v_prev_system, true);
     return null;
   end if;
 
@@ -557,6 +562,7 @@ begin
      set status = 'building', release_id = v_id, updated_at = now()
    where pr.id = any (v_included);
 
+  perform set_config('app.system', v_prev_system, true);
   return v_release;
 end;
 $$;
