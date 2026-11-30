@@ -65,6 +65,9 @@ select is((select public from storage.buckets where id = 'media-public'), true, 
 -- ---------------------------------------------------------------------------
 -- media-private uploads
 -- ---------------------------------------------------------------------------
+-- storage.protect_delete() refuses SQL deletes unless the Storage API's flag is set. The API
+-- sets it and then deletes as the caller, under the policies below; the tests do the same.
+select set_config('storage.allow_delete_query', 'true', true);
 select tests.as_member(tests.member_id('s-yazar@example.test'));
 select lives_ok($$ insert into storage.objects (bucket_id, name)
                    values ('media-private', 'drafts/' || auth.uid() || '/11111111-1111-4111-8111-111111111111.webp') $$,
