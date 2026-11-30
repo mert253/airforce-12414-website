@@ -57,7 +57,7 @@ Plan 01 bitmeden Plan 02'ye geçilmez. Plan 02 ile Plan 01'in 8–12. görevleri
 | Karar | Sonuç | Etkilediği yer |
 | --- | --- | --- |
 | Giriş yöntemi ve SMTP | E-posta + şifre. OTP yok, SMTP gerekmez. | Plan 01 Görev 0, 3, 4 |
-| Supabase üretim planı | Pro varsayılarak planlanır (duraklama yok). Kesin karar kaptandan gelecek. | Plan 01 Görev 0 |
+| Supabase üretim planı | Free ile başlanır (staging + prod, iki ücretsiz proje). Duraklama riski ve Supabase yedeğinin olmaması kabul edildi; yedek betiği (Görev 12) düzenli çalıştırılır. Pro, Mart 2027 öncesi ya da duraklama sorun olursa yeniden değerlendirilir. | Plan 01 Görev 0, 12 |
 | Yedek konumu | Okulun onayladığı Google Drive klasörü. Şifreli döküm (`age`) kullanılır, anahtar mentorda durur. GitHub Actions artefaktı **kullanılmaz**, çünkü repo herkese açık. | Plan 01 Görev 12 |
 | Fotoğraf yayın onayı | Medya sorumlusu, mentor veya kaptandan **biri** onaylar (`media`, `mentor`, `pm` yetkileri). Onaylayan ve zaman kayda geçer. Yayın sorumlusu tek başına onaylayamaz. Panelde `consent_ref` alanına yalnız okul kaydının referansı yazılır, belge yüklenmez. | Plan 01 Görev 6 |
 | Barındırma | Vercel şimdilik yalnız `bakim` dalındaki bakım sayfasını yayınlar. İleride Cloudflare olabilir. Panel API'si barındırmadan bağımsız yazılır. Canlı yayın işleri (Görev 11, Görev 12 Adım 4–5) barındırma kesinleşince yapılır. | Plan 01 Görev 11, 12 |

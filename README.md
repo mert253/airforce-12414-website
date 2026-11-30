@@ -57,7 +57,7 @@ Sahibi: kaptan + mentor.
 | Konu | Karar |
 | --- | --- |
 | Giriş | E-posta + şifre (en az 10 karakter). Giriş kodu ve e-posta gönderimi yok. |
-| Supabase planı | Üretim için Pro varsayılır; kesin karar kaptandan gelecek. |
+| Supabase planı | Ücretsiz (Free) planla başlanır: staging ve prod iki ücretsiz proje. Bir hafta hiç kullanılmayan proje duraklar; site yayında kalır, panel ve yeni yayın durur, Supabase panelinden tek tıkla uyandırılır. Ücretsiz planda Supabase yedeği olmadığı için şifreli yedek betiği düzenli çalıştırılır. Pro'ya geçiş Mart 2027'de (Ankara Regional öncesi) ya da duraklama sorun olursa yeniden değerlendirilir; kod değişmez. |
 | Yedek | Okulun onayladığı Google Drive klasörü; şifreli döküm (`age`), anahtar mentorda. |
 | Fotoğraf dış yayın onayı | Medya sorumlusu, mentor veya kaptandan biri onaylar; onaylayan ve zaman kaydedilir. |
 | Barındırma | Vercel şimdilik yalnız `bakim` dalındaki bakım sayfasını yayınlar. Canlı yayın işleri barındırma kesinleşince yapılır. |
