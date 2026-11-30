@@ -13,6 +13,9 @@ import { HomeScreen } from './screens/home.js';
 import { MoreScreen, SoonScreen } from './screens/more.js';
 import { MembersScreen } from './screens/members.js';
 import { MediaScreen } from './screens/media.js';
+import { NewsListScreen } from './screens/news-list.js';
+import { NewArticleScreen } from './screens/news-new.js';
+import { NewsEditorScreen } from './screens/news-editor.js';
 
 const LOGIN = '/panel/giris/';
 // preact-iso strips trailing slashes from `path`; panel paths are written with one.
@@ -57,6 +60,8 @@ function Shell({ profile, here, onSignOut }) {
   const subteams = useSubteams(true);
   const subteamNames = Object.fromEntries(subteams.map((item) => [item.slug, item.name]));
   const isAdmin = profile.grants.includes('admin');
+  const canReadNews = ['author', 'publisher', 'media', 'mentor', 'pm'].some((grant) => profile.grants.includes(grant));
+  const canWriteNews = ['author', 'publisher'].some((grant) => profile.grants.includes(grant));
   const canManageMedia = ['publisher', 'media', 'mentor', 'pm'].some((grant) => profile.grants.includes(grant));
   const main = useRef(null);
   const first = useRef(true);
@@ -81,7 +86,9 @@ function Shell({ profile, here, onSignOut }) {
           <${Route} path="/panel/islerim" component=${SoonScreen} title="İşlerim" />
           <${Route} path="/panel/takvim" component=${SoonScreen} title="Takvim" />
           <${Route} path="/panel/diger" component=${MoreScreen} menu=${menu} onSignOut=${onSignOut} />
-          <${Route} path="/panel/haberler" component=${SoonScreen} title="Haberler" />
+          <${Route} path="/panel/haberler" component=${canReadNews ? NewsListScreen : Forbidden} profile=${profile} />
+          <${Route} path="/panel/haberler/yeni" component=${canWriteNews ? NewArticleScreen : Forbidden} profile=${profile} />
+          <${Route} path="/panel/haberler/:id" component=${canReadNews ? NewsEditorScreen : Forbidden} profile=${profile} />
           <${Route} path="/panel/yayin" component=${SoonScreen} title="Yayın masası" />
           <${Route} path="/panel/medya" component=${canManageMedia ? MediaScreen : Forbidden} profile=${profile} />
           <${Route} path="/panel/uyeler" component=${isAdmin ? MembersScreen : Forbidden} profile=${profile} subteams=${subteams} />

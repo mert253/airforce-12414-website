@@ -5,16 +5,14 @@ import { html } from 'htm/preact';
 import { useEffect, useState } from 'preact/hooks';
 import { supabase } from '../lib/supabase.js';
 import { formatIstanbul } from '../lib/format.js';
-import { prepareImage } from '../lib/image-prep.js';
+import { MEDIA_COLUMNS as COLUMNS, uploadErrorMessage, uploadImage } from '../lib/media-upload.js';
 import {
-  CONSENT_REASON, LIVE_WARNING, VISIBILITY_LABELS, canApproveExternal, draftPath, liveUsages, mediaErrorMessage,
+  CONSENT_REASON, LIVE_WARNING, VISIBILITY_LABELS, canApproveExternal, liveUsages, mediaErrorMessage,
   needsLiveWarning, visibilityOptions,
 } from '../lib/media-rules.js';
 import { Field, FormMessage } from '../components/field.js';
 import { StatusPill } from '../components/status-pill.js';
 
-const COLUMNS = 'id, private_path, mime, width, height, credit, visibility, consent_ref, public_path, uploaded_by, '
-  + 'created_at, consent_approved_by, consent_approved_at';
 const PREVIEW_SECONDS = 300;
 const VERSION_LABELS = {
   draft: 'Taslak',
@@ -24,10 +22,6 @@ const VERSION_LABELS = {
   superseded: 'Eski sürüm',
 };
 const TONES = { team: 'off', review: 'warn', approved_external: 'ok' };
-const UPLOAD_ERRORS = {
-  image_type: 'Yalnız WebP, JPEG ya da PNG görsel yükleyebilirsiniz.',
-  encode_unsupported: 'Bu tarayıcı görseli hazırlayamadı. Güncel bir tarayıcıyla tekrar deneyin.',
-};
 
 const articleHref = (row) => `/panel/haberler/${encodeURIComponent(row.article_id)}/`;
 
@@ -161,20 +155,9 @@ function Upload({ profile, onUploaded }) {
     setBusy(true);
     setError(null);
     try {
-      const { blob, width, height, mime } = await prepareImage(file);
-      const path = draftPath(profile.id, crypto.randomUUID(), mime);
-      const stored = await supabase.storage.from('media-private').upload(path, blob, { contentType: mime, upsert: false });
-      if (stored.error) throw stored.error;
-      const { data, error: failure } = await supabase.from('media_assets')
-        .insert({ private_path: path, mime, width, height, uploaded_by: profile.id })
-        .select(COLUMNS).single();
-      if (failure) {
-        await supabase.storage.from('media-private').remove([path]);
-        throw failure;
-      }
-      onUploaded(data);
+      onUploaded(await uploadImage(file, profile.id));
     } catch (failure) {
-      setError(UPLOAD_ERRORS[failure?.message] || mediaErrorMessage(failure));
+      setError(uploadErrorMessage(failure));
     }
     input.value = '';
     setBusy(false);

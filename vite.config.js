@@ -86,12 +86,37 @@ function notFoundMiddleware(loadHtml) {
 
 const panelEntries = ['panel/index.html', 'panel/preview.html'];
 
+// The news preview (panel/preview.html) renders with the site's own modules and CSS. Shared
+// modules would become chunks shared with public pages (check:build refuses those, and they
+// would add requests to every public page), so in the build every module the preview reaches
+// gets a `?af-preview` id: the preview bundles its own copies and public output is unchanged.
+const PREVIEW_TAG = '?af-preview';
+const previewRoots = ['panel/preview.html', 'panel/src/preview.js'].map(file => resolve(import.meta.dirname, file));
+function previewIsolation() {
+  const clean = id => id.split('?')[0];
+  return {
+    name: 'air-force-preview-isolation',
+    apply: 'build',
+    enforce: 'pre',
+    async resolveId(source, importer, options) {
+      if (!importer || source.startsWith('\0') || source.includes('?')) return null;
+      const fromPreview = importer.includes(PREVIEW_TAG) || previewRoots.includes(resolve(clean(importer)));
+      if (!fromPreview) return null;
+      const resolved = await this.resolve(source, clean(importer), { ...options, skipSelf: true });
+      if (!resolved || resolved.external || resolved.id.includes('?') || resolved.id.startsWith('\0')) return resolved;
+      if (resolved.id.includes('node_modules') || !resolve(resolved.id).startsWith(import.meta.dirname)) return resolved;
+      if (!/\.(?:js|css)$/.test(resolved.id)) return resolved;
+      return { ...resolved, id: `${resolved.id}${PREVIEW_TAG}` };
+    },
+  };
+}
+
 export default defineConfig(({ mode }) => {
   // Local panel API reads its settings (SUPABASE_*, DEPLOY_HOOK_URL…) from process.env; shell values win.
   Object.assign(process.env, loadEnv(mode, import.meta.dirname, ''));
   return {
     appType: 'mpa',
-    plugins: [{
+    plugins: [previewIsolation(), {
       name: 'air-force-pages',
       configureServer(server) {
         server.middlewares.use(panelMiddleware({
