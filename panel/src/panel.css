@@ -449,6 +449,7 @@ p { margin: 0; }
 .news-tab[aria-selected="true"] { border-bottom-color: var(--gold); color: var(--navy); }
 .news-tab-count { color: var(--muted); font-size: var(--fs-small); font-weight: 600; }
 .news-panel, .news-layout { display: grid; gap: var(--space-6); min-width: 0; }
+.news-panel[hidden] { display: none; }
 .news-version-bar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
 .news-save { margin-left: auto; color: var(--muted); font-size: var(--fs-small); }
 .news-save.is-saved { color: var(--ok); font-weight: 600; }

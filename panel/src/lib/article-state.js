@@ -1,8 +1,12 @@
 // What the news screens show about an article and its versions. The database enforces the
 // same rules again (app.version_is_complete, app.check_transition); this only shapes the screen.
-const blank = (value) => String(value ?? '').trim() === '';
+// Any whitespace is empty, the same character set as app.is_blank() in
+// 20261208000400_version_complete_whitespace.sql (JavaScript's trim set, written out).
+const BLANK = /^[ \t\n\v\f\r\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]*$/;
+export const isBlank = (value) => value == null || BLANK.test(String(value));
+const blank = isBlank;
 
-// Same order and rule as app.version_is_complete() in 20261208000100_news.sql.
+// Same order and rule as app.version_is_complete() (20261208000400_version_complete_whitespace.sql).
 export function missingFields(version) {
   const missing = [];
   if (blank(version.title)) missing.push('title');

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { missingFields, statusLabel, languageState, needsTranslation, approveBlockers, previewItem, newsErrorMessage, buildNewsRows, filterNewsRows } from './article-state.js';
+import { missingFields, statusLabel, languageState, needsTranslation, approveBlockers, previewItem, newsErrorMessage, buildNewsRows, filterNewsRows, isBlank } from './article-state.js';
 
 test('missingFields lists required fields and cover_alt only with a cover', () => {
   assert.deepEqual(missingFields({ title: '', summary: '', paragraphs: [' '], publish_date: null }), ['title', 'summary', 'paragraphs', 'publish_date']);
@@ -98,4 +98,25 @@ test('buildNewsRows and filterNewsRows: status, language, author, category, miss
   assert.deepEqual(ids({ lang: 'en' }), ['a2']);
   assert.deepEqual(ids({ author: 'u3' }), ['a2']);
   assert.deepEqual(ids({ category: 'Takımdan' }), ['a1']);
+});
+
+test('tab, newline and NBSP count as empty, the same cases as version_complete.test.sql', () => {
+  const full = { title: 'Başlık', summary: 'Özet', paragraphs: ['Paragraf'], publish_date: '2026-12-20', cover_alt: '' };
+  for (const blank of ['\t', '\n', ' ']) {
+    assert.deepEqual(missingFields({ ...full, title: blank }), ['title']);
+    assert.deepEqual(missingFields({ ...full, summary: blank }), ['summary']);
+    assert.deepEqual(missingFields({ ...full, cover_asset_id: 'x', cover_alt: blank }), ['cover_alt']);
+  }
+  assert.deepEqual(missingFields({ ...full, paragraphs: ['\t', '\n', ' '] }), ['paragraphs']);
+  assert.deepEqual(missingFields({ ...full, paragraphs: ['\n', ' metin'] }), []);
+  assert.equal(isBlank(' \t\r\n 　﻿'), true);
+  assert.equal(isBlank(null) && isBlank(''), true);
+  assert.equal(isBlank(' a '), false);
+});
+
+test('isBlank uses exactly the whitespace set of String.prototype.trim()', () => {
+  for (let code = 0; code <= 0xffff; code += 1) {
+    const char = String.fromCharCode(code);
+    assert.equal(isBlank(char), char.trim() === '', `U+${code.toString(16).padStart(4, '0')}`);
+  }
 });

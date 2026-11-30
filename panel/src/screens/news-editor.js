@@ -130,7 +130,7 @@ function DraftForm({ article, version, profile, onReload, onFields }) {
   const autosave = useMemo(() => createAutosave({
     lockVersion: version.lock_version,
     save: (patch, lockVersion) => lockedUpdate(version.id, lockVersion, patch),
-  }), [version.id, version.lock_version]);
+  }), [version.id]); // a reload of the other language must not reset this draft
   const [saveState, setSaveState] = useState(autosave.state);
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -329,10 +329,12 @@ export function NewsEditorScreen({ params, profile }) {
   const [data, setData] = useState(null);
   const [loadError, setLoadError] = useState(null);
   const [tab, setTab] = useState('tr');
-  const [generation, setGeneration] = useState(0);
+  // Bumped only for the language whose form must start over (conflict reload, status change,
+  // new draft). Both tab panels stay mounted, so switching tabs never resets a draft form.
+  const [generations, setGenerations] = useState({ tr: 0, en: 0 });
   const [liveFields, setLiveFields] = useState({});
 
-  async function load() {
+  async function load(lang) {
     if (!UUID.test(id || '')) { setLoadError('Haber bulunamadı.'); return; }
     const [article, versions, live] = await Promise.all([
       supabase.from('articles').select('id, slug, category, created_by, created_at').eq('id', id).maybeSingle(),
@@ -343,7 +345,7 @@ export function NewsEditorScreen({ params, profile }) {
     if (!article.data) { setLoadError('Haber bulunamadı.'); return; }
     const liveIds = Object.fromEntries((live.error ? [] : live.data || []).map((row) => [row.lang, row.version_id]));
     setData({ article: article.data, versions: versions.data || [], live: liveIds });
-    setGeneration((value) => value + 1);
+    if (lang) setGenerations((value) => ({ ...value, [lang]: value[lang] + 1 }));
     setLoadError(null);
   }
 
@@ -369,7 +371,6 @@ export function NewsEditorScreen({ params, profile }) {
     return [lang, { versions, version, editable, missing: version ? missingFields(fields).length : null }];
   }));
   const heading = (perLang.tr.editable && liveFields.tr?.title) || perLang.tr.version?.title || perLang.en.version?.title || article.slug;
-  const reload = () => load();
 
   function onKey(event) {
     if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
@@ -378,8 +379,29 @@ export function NewsEditorScreen({ params, profile }) {
     document.getElementById(`news-tab-${next}`)?.focus();
   }
 
-  const current = perLang[tab];
-  const [, , long] = LANGS.find(([lang]) => lang === tab);
+  function panel([lang, , long]) {
+    const current = perLang[lang];
+    const reload = () => load(lang);
+    const key = current.version ? `${current.version.id}:${generations[lang]}` : null;
+    const keep = (fields) => setLiveFields((value) => (value[lang] === fields ? value : { ...value, [lang]: fields }));
+    return html`
+      <div class="news-panel" role="tabpanel" id=${`news-panel-${lang}`} aria-labelledby=${`news-tab-${lang}`}
+        hidden=${tab !== lang}>
+        ${!current.version && html`<${EmptyLanguage} article=${article} lang=${lang} label=${long}
+          profile=${profile} onReload=${reload} />`}
+        ${current.version && current.editable && html`
+          <${DraftForm} key=${key} article=${article} version=${current.version}
+            profile=${profile} onReload=${reload} onFields=${keep} />
+        `}
+        ${current.version && !current.editable && html`
+          <${VersionView} key=${key} article=${article} version=${current.version}
+            isLive=${data.live[lang] === current.version.id} hasOpen=${Boolean(openVersion(current.versions))}
+            profile=${profile} onReload=${reload} />
+        `}
+      </div>
+    `;
+  }
+
   return html`
     <header class="screen-heading">
       <p class="screen-kicker"><a href="/panel/haberler/">Haberler</a></p>
@@ -401,19 +423,6 @@ export function NewsEditorScreen({ params, profile }) {
         </button>
       `)}
     </div>
-    <div class="news-panel" role="tabpanel" id=${`news-panel-${tab}`} aria-labelledby=${`news-tab-${tab}`}>
-      ${!current.version && html`<${EmptyLanguage} article=${article} lang=${tab} label=${long}
-        profile=${profile} onReload=${reload} />`}
-      ${current.version && current.editable && html`
-        <${DraftForm} key=${`${current.version.id}:${generation}`} article=${article} version=${current.version}
-          profile=${profile} onReload=${reload}
-          onFields=${(fields) => setLiveFields((value) => (value[tab] === fields ? value : { ...value, [tab]: fields }))} />
-      `}
-      ${current.version && !current.editable && html`
-        <${VersionView} key=${`${current.version.id}:${generation}`} article=${article} version=${current.version}
-          isLive=${data.live[tab] === current.version.id} hasOpen=${Boolean(openVersion(current.versions))}
-          profile=${profile} onReload=${reload} />
-      `}
-    </div>
+    ${LANGS.map(panel)}
   `;
 }
