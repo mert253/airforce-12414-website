@@ -35,9 +35,18 @@ test('author: Haberler → Yeni → template + title → editor; autosave surviv
   await page.getByLabel('Yayın tarihi').fill('2026-12-20');
   await expect(page.getByRole('status').filter({ hasText: 'Kaydedildi' })).toBeVisible();
 
+  // TR → EN → TR keeps the saved text, and the next save is not a false conflict.
+  await page.getByRole('tab', { name: /^EN/ }).click();
+  await expect(page.getByText('Bu haberin İngilizce sürümü henüz yok.')).toBeVisible();
+  await page.getByRole('tab', { name: /^TR/ }).click();
+  await expect(page.getByLabel('Özet')).toHaveValue('Uydurma bir e2e özeti.');
+  await page.getByLabel('Özet').fill('Uydurma bir e2e özeti, ikinci kez.');
+  await expect(page.getByRole('status').filter({ hasText: 'Kaydedildi' })).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+
   await page.reload();
   await expect(page.getByLabel('Başlık')).toHaveValue(title);
-  await expect(page.getByLabel('Özet')).toHaveValue('Uydurma bir e2e özeti.');
+  await expect(page.getByLabel('Özet')).toHaveValue('Uydurma bir e2e özeti, ikinci kez.');
   await expect(page.getByLabel('Paragraf 1')).toHaveValue('Uydurma bir e2e paragrafı.');
   await expect(page.getByLabel('Yayın tarihi')).toHaveValue('2026-12-20');
 
