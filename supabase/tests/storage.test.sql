@@ -4,7 +4,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 \ir _helpers.psql
 
-select plan(62);
+select plan(63);
 
 -- Setup (as postgres): only the members created here count as active.
 update public.members set season = app.current_season() - 1;
@@ -129,6 +129,13 @@ select is(tests.row_count($$ delete from storage.objects
   'publisher deletes from media-private');
 select tests.as_postgres();
 select is(tests.object_count('media-private'), 1, 'only the deleted object is gone');
+-- Browsers without a WebP encoder (WebKit) upload JPEG instead.
+select tests.as_member(tests.member_id('s-yazar@example.test'));
+select lives_ok($$ insert into storage.objects (bucket_id, name, metadata)
+                   values ('media-private', 'drafts/' || auth.uid() || '/33333333-3333-4333-8333-333333333333.jpg',
+                           '{"mimetype":"image/jpeg"}') $$,
+  'author uploads a JPEG into their own drafts folder');
+select tests.as_postgres();
 
 -- ---------------------------------------------------------------------------
 -- media_assets: who may change what

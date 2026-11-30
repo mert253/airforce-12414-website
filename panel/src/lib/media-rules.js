@@ -11,9 +11,13 @@ export const LIVE_WARNING = 'Bu görsel yayındaki bir haberde. Haberi görselsi
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export function draftPath(uid, fileId) {
+const EXTENSIONS = { 'image/webp': 'webp', 'image/jpeg': 'jpg' };
+
+export function draftPath(uid, fileId, mime) {
+  const extension = EXTENSIONS[mime];
+  if (!extension) throw new Error('invalid_mime');
   if (!UUID.test(uid) || !UUID.test(fileId)) throw new Error('invalid_path');
-  return `drafts/${uid}/${fileId}.webp`;
+  return `drafts/${uid}/${fileId}.${extension}`;
 }
 
 export const canApproveExternal = (grants) => ['media', 'mentor', 'pm'].some((grant) => grants.includes(grant));

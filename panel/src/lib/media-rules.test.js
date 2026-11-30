@@ -9,10 +9,13 @@ import {
 const UID = '00000000-0000-4000-8000-000000000001';
 const FILE = '11111111-1111-4111-8111-111111111111';
 
-test('draftPath puts uploads under drafts/<uid>/<uuid>.webp', () => {
-  assert.equal(draftPath(UID, FILE), `drafts/${UID}/${FILE}.webp`);
-  assert.throws(() => draftPath('../x', FILE), /invalid_path/);
-  assert.throws(() => draftPath(UID, 'a/b'), /invalid_path/);
+test('draftPath puts uploads under drafts/<uid>/<uuid>.webp|.jpg by mime type', () => {
+  assert.equal(draftPath(UID, FILE, 'image/webp'), `drafts/${UID}/${FILE}.webp`);
+  assert.equal(draftPath(UID, FILE, 'image/jpeg'), `drafts/${UID}/${FILE}.jpg`);
+  assert.throws(() => draftPath(UID, FILE, 'image/png'), /invalid_mime/);
+  assert.throws(() => draftPath(UID, FILE), /invalid_mime/);
+  assert.throws(() => draftPath('../x', FILE, 'image/webp'), /invalid_path/);
+  assert.throws(() => draftPath(UID, 'a/b', 'image/webp'), /invalid_path/);
 });
 
 test('visibility labels', () => {

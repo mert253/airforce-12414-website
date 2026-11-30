@@ -13,18 +13,30 @@ export function fitWithin(width, height, max = 1600) {
   };
 }
 
-function encodeWithElement(bitmap, size) {
+// WebP first; WebKit (every iOS browser) cannot encode WebP from a canvas and silently
+// returns PNG, so fall back to JPEG at the same quality. PNG is never uploaded.
+const OUTPUTS = ['image/webp', 'image/jpeg'];
+
+export async function encodeOutput(encode) {
+  for (const mime of OUTPUTS) {
+    const blob = await encode(mime, QUALITY);
+    if (blob && blob.type === mime) return { blob, mime };
+  }
+  throw new Error('encode_unsupported');
+}
+
+function elementEncoder(bitmap, size) {
   const canvas = globalThis.document.createElement('canvas');
   canvas.width = size.width;
   canvas.height = size.height;
   canvas.getContext('2d').drawImage(bitmap, 0, 0, size.width, size.height);
-  return new Promise((resolve) => canvas.toBlob(resolve, 'image/webp', QUALITY));
+  return (type, quality) => new Promise((resolve) => canvas.toBlob(resolve, type, quality));
 }
 
-async function encodeOffscreen(bitmap, size) {
+function offscreenEncoder(bitmap, size) {
   const canvas = new globalThis.OffscreenCanvas(size.width, size.height);
   canvas.getContext('2d').drawImage(bitmap, 0, 0, size.width, size.height);
-  return canvas.convertToBlob({ type: 'image/webp', quality: QUALITY });
+  return (type, quality) => canvas.convertToBlob({ type, quality });
 }
 
 export async function prepareImage(file) {
@@ -33,12 +45,11 @@ export async function prepareImage(file) {
   const bitmap = await globalThis.createImageBitmap(file, { imageOrientation: 'from-image' });
   try {
     const size = fitWithin(bitmap.width, bitmap.height);
-    const blob = typeof globalThis.OffscreenCanvas === 'function'
-      ? await encodeOffscreen(bitmap, size)
-      : await encodeWithElement(bitmap, size);
-    // Browsers without a WebP encoder silently return PNG; refuse instead of uploading it.
-    if (!blob || blob.type !== 'image/webp') throw new Error('webp_unsupported');
-    return { blob, width: size.width, height: size.height };
+    const encode = typeof globalThis.OffscreenCanvas === 'function'
+      ? offscreenEncoder(bitmap, size)
+      : elementEncoder(bitmap, size);
+    const { blob, mime } = await encodeOutput(encode);
+    return { blob, width: size.width, height: size.height, mime };
   } finally {
     bitmap.close?.();
   }

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { fitWithin, prepareImage } from './image-prep.js';
+import { encodeOutput, fitWithin, prepareImage } from './image-prep.js';
 
 test('fitWithin keeps ratio and never upscales', () => {
   assert.deepEqual(fitWithin(4000, 2500), { width: 1600, height: 1000 });
@@ -77,6 +77,7 @@ test('prepareImage redraws into an OffscreenCanvas and encodes WebP at 0.82', as
   assert.equal(result.width, 1600);
   assert.equal(result.height, 1000);
   assert.equal(result.blob.type, 'image/webp');
+  assert.equal(result.mime, 'image/webp');
 });
 
 test('prepareImage falls back to a canvas element when OffscreenCanvas is missing', async () => {
@@ -92,8 +93,48 @@ test('prepareImage refuses files that are not images', async () => {
   await withGlobals(globals, () => assert.rejects(prepareImage({ type: 'application/pdf', size: 10 }), /image_type/));
 });
 
-test('prepareImage fails when the browser cannot encode WebP', async () => {
-  const { globals } = fakeBrowser();
-  globals.OffscreenCanvas.prototype.convertToBlob = async () => ({ type: 'image/png', size: 10 });
-  await withGlobals(globals, () => assert.rejects(prepareImage({ type: 'image/jpeg', size: 10 }), /webp_unsupported/));
+test('prepareImage re-encodes as JPEG 0.82 when the browser returns PNG for WebP (WebKit)', async () => {
+  const { globals, calls } = fakeBrowser();
+  const requested = [];
+  globals.OffscreenCanvas.prototype.convertToBlob = async (options) => {
+    requested.push(options);
+    return { type: options.type === 'image/webp' ? 'image/png' : options.type, size: 10 };
+  };
+  const result = await withGlobals(globals, () => prepareImage({ type: 'image/jpeg', size: 10 }));
+  assert.deepEqual(requested, [{ type: 'image/webp', quality: 0.82 }, { type: 'image/jpeg', quality: 0.82 }]);
+  assert.equal(result.mime, 'image/jpeg');
+  assert.equal(result.blob.type, 'image/jpeg');
+  assert.equal(calls.closed, true);
+});
+
+test('prepareImage canvas-element fallback also re-encodes as JPEG', async () => {
+  const { globals } = fakeBrowser({ offscreen: false });
+  const element = globals.document.createElement;
+  globals.document.createElement = (tag) => {
+    const canvas = element(tag);
+    canvas.toBlob = (callback, type) => callback({ type: type === 'image/webp' ? 'image/png' : type, size: 10 });
+    return canvas;
+  };
+  const result = await withGlobals({ ...globals, OffscreenCanvas: undefined }, () => prepareImage({ type: 'image/png', size: 10 }));
+  assert.equal(result.mime, 'image/jpeg');
+});
+
+test('encodeOutput prefers WebP, falls back to JPEG, never returns PNG', async () => {
+  const fake = (support) => {
+    const asked = [];
+    const encode = async (type, quality) => { asked.push([type, quality]); return support.includes(type) ? { type } : { type: 'image/png' }; };
+    return { encode, asked };
+  };
+  const webp = fake(['image/webp', 'image/jpeg']);
+  assert.equal((await encodeOutput(webp.encode)).mime, 'image/webp');
+  assert.deepEqual(webp.asked, [['image/webp', 0.82]]);
+
+  const jpeg = fake(['image/jpeg']);
+  const out = await encodeOutput(jpeg.encode);
+  assert.equal(out.mime, 'image/jpeg');
+  assert.equal(out.blob.type, 'image/jpeg');
+  assert.deepEqual(jpeg.asked, [['image/webp', 0.82], ['image/jpeg', 0.82]]);
+
+  await assert.rejects(encodeOutput(fake([]).encode), /encode_unsupported/);
+  await assert.rejects(encodeOutput(async () => null), /encode_unsupported/);
 });
