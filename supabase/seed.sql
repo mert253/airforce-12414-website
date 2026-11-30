@@ -74,3 +74,29 @@ insert into public.article_versions (id, article_id, lang, status, title, summar
   ('00000000-0000-4000-8000-0000000000b3', '00000000-0000-4000-8000-0000000000a3', 'tr', 'draft',
    'Deneme gizli taslak DRAFT_MARKER_DO_NOT_SHIP', 'Yayına çıkmaması gereken uydurma bir taslak.',
    array['Bu metin yalnız gizlilik testi içindir.'], null, '00000000-0000-4000-8000-000000000002', null, null);
+
+-- Daily work (fake): one open task in each subteam. The electrical task waits on the mechanical
+-- drawing, so it shows up in cross_team_waiting.
+insert into public.tasks (id, title, subteam, owner_id, due_date, done_criteria, created_by) values
+  ('00000000-0000-4000-8000-0000000000c1', 'Deneme şasi çizimi', 'mekanik', '00000000-0000-4000-8000-000000000005',
+   current_date + 7, 'Çizim lider tarafından onaylandı.', '00000000-0000-4000-8000-000000000005'),
+  ('00000000-0000-4000-8000-0000000000c2', 'Deneme kablo planı', 'elektrik', '00000000-0000-4000-8000-000000000004',
+   current_date + 10, 'Kablo planı şasi çizimine göre çıkarıldı.', '00000000-0000-4000-8000-000000000001'),
+  ('00000000-0000-4000-8000-0000000000c3', 'Deneme otonom testi', 'yazilim', '00000000-0000-4000-8000-000000000002',
+   current_date + 14, 'Otonom rutin sahada üç kez denendi.', '00000000-0000-4000-8000-000000000001'),
+  ('00000000-0000-4000-8000-0000000000c4', 'Deneme haftalık takvim', 'proje-yonetimi', '00000000-0000-4000-8000-000000000001',
+   current_date + 5, 'Takvim takımla paylaşıldı.', '00000000-0000-4000-8000-000000000001');
+
+insert into public.task_dependencies (task_id, depends_on) values
+  ('00000000-0000-4000-8000-0000000000c2', '00000000-0000-4000-8000-0000000000c1');
+
+-- Whole-team meeting next Wednesday at 16.30 Istanbul time (a week later if today is Wednesday).
+insert into public.meetings (id, title, starts_at, ends_at, location, agenda, created_by)
+select '00000000-0000-4000-8000-0000000000d1', 'Deneme takım toplantısı', s.starts_at, s.starts_at + interval '90 minutes',
+       'Robotik atölyesi', 'Haftalık durum ve bekleyen işler.', '00000000-0000-4000-8000-000000000001'
+  from (
+    select ((d.today + (case when (3 - extract(isodow from d.today)::int + 7) % 7 = 0 then 7
+                             else (3 - extract(isodow from d.today)::int + 7) % 7 end))
+            + time '16:30') at time zone 'Europe/Istanbul' as starts_at
+      from (select (now() at time zone 'Europe/Istanbul')::date as today) d
+  ) s;
