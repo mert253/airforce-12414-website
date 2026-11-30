@@ -66,6 +66,11 @@ test('the last admin cannot be removed', async ({ page }) => {
   await page.goto('/panel/uyeler/');
   const row = page.getByRole('listitem').filter({ hasText: ADMIN.email });
   await row.getByRole('button', { name: 'Kapat' }).click();
+  // Closing one's own account asks first.
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toContainText('Kendi hesabınızı kapatırsanız panele giremezsiniz. Devam edilsin mi?');
+  await dialog.getByRole('button', { name: 'Kapat' }).click();
+  await expect(dialog).toBeHidden();
   await expect(row.getByRole('alert')).toHaveText('Takımda en az bir yönetici kalmalı.');
 });
 
