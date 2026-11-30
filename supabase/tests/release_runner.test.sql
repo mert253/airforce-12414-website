@@ -232,14 +232,33 @@ with m as (
   values ('drafts/test/rr.webp', 'image/webp', 1200, 800, 'approved_external', 'OKUL-RR') returning id
 ) insert into tests.ids select 'rr-cover', id from m;
 
+-- pgTAP's own bookkeeping is not reachable for tests_rogue, so the attempts run as that
+-- role and record their outcome; the assertions run as postgres.
+create table tests.attempts (name text primary key, outcome text not null);
+grant insert on tests.attempts to tests_rogue;
+create function tests.try(p_sql text) returns text
+language plpgsql
+as $f$
+begin
+  execute p_sql;
+  return 'ok';
+exception when others then
+  return sqlstate || ' ' || sqlerrm;
+end;
+$f$;
+grant execute on function tests.try(text) to tests_rogue;
+
 set local role tests_rogue;
 select set_config('app.system', 'on', true);
-select throws_ok($$ update public.article_versions set status = 'superseded' where id = tests.id('a3-tr2') $$,
-  'P0001', 'invalid_transition', 'a role outside the allowlist cannot supersede in system mode');
-select throws_ok($$ update public.media_assets set public_path = 'news/rr.webp' where id = tests.id('rr-cover') $$,
-  'P0001', 'media_immutable', 'a role outside the allowlist cannot set public_path in system mode');
+insert into tests.attempts values
+  ('supersede', tests.try($$ update public.article_versions set status = 'superseded' where id = tests.id('a3-tr2') $$)),
+  ('public_path', tests.try($$ update public.media_assets set public_path = 'news/rr.webp' where id = tests.id('rr-cover') $$));
 select set_config('app.system', '', true);
 reset role;
+select is((select outcome from tests.attempts where name = 'supersede'), 'P0001 invalid_transition',
+  'a role outside the allowlist cannot supersede in system mode');
+select is((select outcome from tests.attempts where name = 'public_path'), 'P0001 media_immutable',
+  'a role outside the allowlist cannot set public_path in system mode');
 
 -- service_role (the server API) may set public_path through the wrapper.
 set local role service_role;
