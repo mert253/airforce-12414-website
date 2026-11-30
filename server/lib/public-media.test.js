@@ -112,11 +112,12 @@ test('ensurePublicCovers throws when the private original cannot be read', async
 test('cleanupPublicMedia removes unused or no longer approved public copies and clears public_path', async () => {
   const admin = fakeAdmin({
     desired: [{ version_id: 'live' }, { version_id: 'withdrawn-consent' }],
-    requests: [{ version_id: 'queued' }],
+    requests: [{ version_id: 'queued', status: 'queued' }, { version_id: 'old-version', status: 'live' }],
     versions: [
       { id: 'live', cover_asset_id: 'keep' },
       { id: 'withdrawn-consent', cover_asset_id: 'revoked' },
       { id: 'queued', cover_asset_id: 'queued-cover' },
+      { id: 'old-version', cover_asset_id: 'old' },
     ],
     assets: [
       { id: 'keep', visibility: 'approved_external', public_path: 'news/keep-1.webp' },

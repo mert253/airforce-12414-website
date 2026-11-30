@@ -17,6 +17,7 @@ create table tests.rel (name text primary key, id bigint);
 create table tests.req (name text primary key, id bigint not null);
 grant usage on schema tests to service_role;
 grant all on tests.ids, tests.rel, tests.req to service_role;
+grant select on tests.ids, tests.rel, tests.req to anon, authenticated;
 
 create function tests.id(p_name text) returns uuid
 language sql stable
@@ -220,7 +221,8 @@ select is(tests.status('a3-tr1'), 'approved', 'system mode may restore a superse
 -- ---------------------------------------------------------------------------
 create role tests_rogue nologin;
 grant tests_rogue to postgres;
-grant usage on schema public, app to tests_rogue;
+grant usage on schema public, app, tests to tests_rogue;
+grant select on tests.ids to tests_rogue;
 grant select, update on public.article_versions, public.media_assets to tests_rogue;
 grant execute on function app.has_grant(public.grant_kind) to tests_rogue;
 create policy tests_rogue_versions on public.article_versions for all to tests_rogue using (true) with check (true);

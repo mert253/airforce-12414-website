@@ -7,6 +7,8 @@ export const routes = {
   invitations: () => import('./panel/invitations.js'),
   'accept-invite': () => import('./panel/accept-invite.js'),
   members: () => import('./panel/members.js'),
+  publish: () => import('./panel/publish.js'),
+  'publish-status': () => import('./panel/publish-status.js'),
 };
 
 const METHODS = new Set(['GET', 'POST', 'PATCH', 'DELETE']);
