@@ -5,10 +5,17 @@ import { dirname } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { defineConfig, loadEnv } from 'vite';
 import { toWebRequest, sendWebResponse } from './server/lib/node-adapter.js';
-import { pages, renderPage } from './site-pages.js';
 import { siteConfig } from './site-config.js';
 import { rebuildNeededFrom, selectUpcomingEvent } from './season-utils.js';
-import { generateRobotsTxt, generateSitemapXml } from './seo-utils.js';
+import { loadReleasedNews } from './release-content.js';
+
+// News come from the release package (.release/news.json, written by scripts/fetch-release.mjs).
+// content-pages.js computes its routes when it is first loaded, so the released news must be in
+// siteConfig before site-pages.js (and through it content-pages.js) is imported.
+const released = loadReleasedNews();
+siteConfig.news = released.news;
+const { pages, renderPage } = await import('./site-pages.js');
+const { generateRobotsTxt, generateSitemapXml } = await import('./seo-utils.js');
 
 // Every published detail receives the same shell automatically on build/restart.
 const pageShell = `<!doctype html>
@@ -171,6 +178,8 @@ export default defineConfig(({ mode }) => {
         this.emitFile({ type: 'asset', fileName: 'robots.txt', source: generateRobotsTxt(siteConfig.siteUrl) });
         const sitemap = generateSitemapXml(pages, siteConfig.siteUrl);
         if (sitemap) this.emitFile({ type: 'asset', fileName: 'sitemap.xml', source: sitemap });
+        // Which release this build shows; the panel compares it to know when a publish is live.
+        this.emitFile({ type: 'asset', fileName: 'release.json', source: `${JSON.stringify({ releaseId: released.releaseId, builtAt: new Date().toISOString() })}\n` });
       },
     }],
     build: {

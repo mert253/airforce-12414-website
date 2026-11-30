@@ -39,3 +39,17 @@ test('sitemap lists the event detail page with its English alternate and leaves 
   assert.match(xml, /hreflang="en" href="https:\/\/team12414\.com\/en\/events\/ankara-regional\/"/);
   assert.doesNotMatch(xml, /\/gunluk\/|\/en\/journal\//);
 });
+
+test('sitemap writes alternates only for the languages a page has', () => {
+  const xml = generateSitemapXml([
+    { path: '/gunluk/sadece-tr/', originalPath: '/gunluk/sadece-tr/', alternateLangs: ['tr'] },
+    { path: '/gunluk/iki-dilli/', originalPath: '/gunluk/iki-dilli/', alternateLangs: ['tr', 'en'] },
+    { path: '/takim/', originalPath: '/takim/' },
+  ], 'https://team12414.com');
+  const entry = path => xml.match(new RegExp(`<url>\\s*<loc>https://team12414\\.com${path}</loc>[\\s\\S]*?</url>`))[0];
+  assert.doesNotMatch(entry('/gunluk/sadece-tr/'), /hreflang="en"/);
+  assert.match(entry('/gunluk/sadece-tr/'), /hreflang="tr" href="https:\/\/team12414\.com\/gunluk\/sadece-tr\/"/);
+  assert.match(entry('/gunluk/sadece-tr/'), /hreflang="x-default"/);
+  assert.match(entry('/gunluk/iki-dilli/'), /hreflang="en" href="https:\/\/team12414\.com\/en\/journal\/iki-dilli\/"/);
+  assert.match(entry('/takim/'), /hreflang="en" href="https:\/\/team12414\.com\/en\/team\/"/);
+});

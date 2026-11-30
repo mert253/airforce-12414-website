@@ -46,8 +46,9 @@ Takım paneli `/panel/` adresindedir; API'si `/api/panel/` altında çalışır.
 | `SUPABASE_SECRET_KEY` | Yalnız API | **Evet** |
 | `DEPLOY_HOOK_URL` | Yalnız API | **Evet** |
 | `PUBLIC_SITE_URL` | API doğrulaması | Hayır |
+| `RELEASE_REQUIRED` | Derleme (`scripts/fetch-release.mjs`); üretimde `1` | Hayır |
 
-`SUPABASE_SECRET_KEY` ve `DEPLOY_HOOK_URL` asla commit edilmez, tarayıcıya gitmez. `PUBLIC_SITE_URL` yerelde `http://127.0.0.1:4173`, canlıda `https://team12414.com` olur.
+`SUPABASE_SECRET_KEY` ve `DEPLOY_HOOK_URL` asla commit edilmez, tarayıcıya gitmez. `PUBLIC_SITE_URL` yerelde `http://127.0.0.1:4173`, canlıda `https://team12414.com` olur. `RELEASE_REQUIRED=1` üretim derlemesinde verilir: yayın paketi okunamazsa derleme durur. Barındırmanın sağlaması gerekenler: [docs/panel/barindirma.md](docs/panel/barindirma.md).
 
 ### Kararlar
 

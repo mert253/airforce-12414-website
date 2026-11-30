@@ -4,10 +4,11 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { resolve } from 'node:path';
-import { pages, renderPage } from './site-pages.js';
+import { pages, renderPage, buildSitePages } from './site-pages.js';
 import { siteConfig } from './site-config.js';
 import { generateRobotsTxt, generateSitemapXml } from './seo-utils.js';
 import { buildContentRoutes, renderContent } from './content-pages.js';
+import { toNewsRecords } from './release-content.js';
 
 const root = import.meta.dirname;
 const turkishFiles = new Map(pages.filter(page => page.lang === 'tr').map(page => [page.originalPath, page.file]));
@@ -549,4 +550,86 @@ test('KVKK pages are in the sitemap with hreflang alternates', () => {
 test('panel is not a public page and robots disallow panel and api', () => {
   assert.ok(!pages.some(page => page.path.startsWith('/panel/')));
   assert.match(generateRobotsTxt('https://team12414.com'), /Disallow: \/panel\/\nDisallow: \/api\//);
+});
+
+// Released news (the sample snapshot) drives explicit page builders; siteConfig.news is never changed here.
+const releasedNews = toNewsRecords(JSON.parse(readFileSync(resolve(root, 'scripts/fixtures/release.sample.json'), 'utf8')));
+const releasedPages = buildSitePages({ ...siteConfig, news: releasedNews });
+const renderReleased = (path) => {
+  const page = releasedPages.find(item => item.path === path);
+  assert.ok(page, `${path} is a page`);
+  const shell = page.originalPath === '/' ? 'index.html' : 'gunluk/index.html';
+  return renderPage(readFileSync(resolve(root, shell), 'utf8'), page);
+};
+
+test('without released news the page list is the same as before', () => {
+  assert.deepEqual(buildSitePages(siteConfig).map(page => page.path), pages.map(page => page.path));
+  assert.ok(pages.every(page => Array.isArray(page.alternateLangs)));
+  assert.ok(pages.filter(page => page.kind !== 'article').every(page => page.alternateLangs.join() === 'tr,en'));
+});
+
+test('tr-only article has no english page, alternate or sitemap link', () => {
+  const paths = releasedPages.map(page => page.path);
+  assert.ok(paths.includes('/gunluk/sadece-tr/'));
+  assert.ok(!paths.includes('/en/journal/sadece-tr/'));
+  assert.ok(paths.includes('/en/journal/iki-dilli/') && paths.includes('/en/journal/teknik-not/'));
+  assert.deepEqual(releasedPages.find(page => page.path === '/gunluk/sadece-tr/').alternateLangs, ['tr']);
+
+  const trOnly = renderReleased('/gunluk/sadece-tr/');
+  assert.doesNotMatch(trOnly, /hreflang="en"(?! lang)/);
+  assert.doesNotMatch(trOnly, /<link rel="alternate" hreflang="en"/);
+  assert.match(trOnly, /<link rel="alternate" hreflang="tr" href="https:\/\/team12414\.com\/gunluk\/sadece-tr\/"/);
+  assert.match(trOnly, /class="language-switch" href="\/en\/journal\/"/);
+  assert.doesNotMatch(trOnly, /og:locale:alternate/);
+  const both = renderReleased('/gunluk/iki-dilli/');
+  assert.match(both, /<link rel="alternate" hreflang="en" href="https:\/\/team12414\.com\/en\/journal\/iki-dilli\/"/);
+  assert.match(both, /class="language-switch" href="\/en\/journal\/iki-dilli\/"/);
+
+  const xml = generateSitemapXml(releasedPages, 'https://team12414.com');
+  const entry = slug => xml.match(new RegExp(`<url>\\s*<loc>https://team12414\\.com/gunluk/${slug}/</loc>[\\s\\S]*?</url>`))[0];
+  assert.doesNotMatch(entry('sadece-tr'), /hreflang="en"/);
+  assert.match(entry('sadece-tr'), /hreflang="x-default" href="https:\/\/team12414\.com\/gunluk\/sadece-tr\/"/);
+  assert.match(entry('iki-dilli'), /hreflang="en" href="https:\/\/team12414\.com\/en\/journal\/iki-dilli\/"/);
+  assert.doesNotMatch(xml, /\/en\/journal\/sadece-tr\//);
+
+  for (const path of ['/en/journal/', '/en/']) {
+    const html = renderReleased(path);
+    assert.doesNotMatch(html, /sadece-tr/, path);
+    assert.match(html, /href="\/en\/journal\/iki-dilli\/"/, path);
+  }
+  assert.match(renderReleased('/gunluk/'), /href="\/gunluk\/sadece-tr\/"/);
+  assert.match(renderReleased('/'), /href="\/gunluk\/sadece-tr\/"/);
+});
+
+test('article page carries the content version marker', () => {
+  const html = renderReleased('/gunluk/iki-dilli/');
+  assert.equal((html.match(/<meta name="af-content-version"/g) || []).length, 1);
+  assert.match(html, /<meta name="af-content-version" content="v-tr-1">/);
+  assert.ok(html.indexOf('af-content-version') < html.indexOf('</head>'));
+  assert.match(renderReleased('/gunluk/sadece-tr/'), /<meta name="af-content-version" content="v-tr-2">/);
+  for (const path of ['/gunluk/', '/', '/takim/']) assert.doesNotMatch(renderReleased(path), /af-content-version/, path);
+});
+
+test('english article page carries the english version marker', () => {
+  const html = renderReleased('/en/journal/iki-dilli/');
+  assert.match(html, /<meta name="af-content-version" content="v-en-1">/);
+  assert.doesNotMatch(html, /v-tr-1/);
+  assert.match(html, /<h1>Sample news: a bilingual post<\/h1>/);
+  assert.match(html, /src="\/assets\/news\/iki-dilli-1a2b3c4d\.webp"/);
+});
+
+test('news section is labelled Haberler and News but keeps journal urls', () => {
+  const tr = renderReleased('/gunluk/iki-dilli/');
+  assert.match(tr, /<nav class="breadcrumb"[^>]*>.*?<a href="\/gunluk\/">Haberler<\/a>/);
+  assert.match(tr, /Haberlere dön/);
+  const en = renderReleased('/en/journal/iki-dilli/');
+  assert.match(en, /<nav class="breadcrumb"[^>]*>.*?<a href="\/en\/journal\/">News<\/a>/);
+  assert.match(en, /Back to news/);
+  assert.match(renderReleased('/gunluk/'), /<h1>Haberler<\/h1>/);
+  assert.match(renderReleased('/en/journal/'), /<h1>News<\/h1>/);
+  const home = renderReleased('/').match(/<section class="section home-news">[\s\S]*?<\/section>/)[0];
+  assert.match(home, /<h2>Haberler<\/h2>/);
+  assert.match(home, /href="\/gunluk\/"/);
+  assert.match(renderReleased('/en/').match(/<section class="section home-news">[\s\S]*?<\/section>/)[0], /<h2>News<\/h2>/);
+  for (const html of [tr, en, renderReleased('/'), renderReleased('/en/')]) assert.doesNotMatch(html, /Takım Günlüğü|Team journal|Back to the journal/);
 });

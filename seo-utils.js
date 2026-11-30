@@ -34,14 +34,15 @@ export function generateSitemapXml(pages = [], siteUrl = '') {
   const urls = indexable.map(page => {
     const originalPath = page.originalPath || page.path;
     const loc = new URL(page.path, origin).href;
-    const trHref = new URL(localizedPath(originalPath, 'tr'), origin).href;
-    const enHref = new URL(localizedPath(originalPath, 'en'), origin).href;
+    // Only the languages the page exists in: a news article may be Turkish only.
+    const languages = Array.isArray(page.alternateLangs) ? page.alternateLangs : ['tr', 'en'];
+    const href = lang => new URL(localizedPath(originalPath, lang), origin).href;
     return [
       '  <url>',
       `    <loc>${escapeXml(loc)}</loc>`,
-      `    <xhtml:link rel="alternate" hreflang="tr" href="${escapeXml(trHref)}"/>`,
-      `    <xhtml:link rel="alternate" hreflang="en" href="${escapeXml(enHref)}"/>`,
-      `    <xhtml:link rel="alternate" hreflang="x-default" href="${escapeXml(trHref)}"/>`,
+      ...['tr', 'en'].filter(lang => languages.includes(lang))
+        .map(lang => `    <xhtml:link rel="alternate" hreflang="${lang}" href="${escapeXml(href(lang))}"/>`),
+      `    <xhtml:link rel="alternate" hreflang="x-default" href="${escapeXml(href('tr'))}"/>`,
       '  </url>',
     ].join('\n');
   });

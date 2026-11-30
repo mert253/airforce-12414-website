@@ -1,10 +1,10 @@
 import { siteConfig as content } from './site-config.js';
 import { readFileSync } from 'node:fs';
-import { localizedPath, siteContent, translator } from './locale.js';
+import { localizedPath, localizeRecord, siteContent, translator } from './locale.js';
 import { renderHomeHero } from './home-hero.js';
 import { icon } from './icons.js';
 import { selectUpcomingEvent, formatContentDate, eventPhase } from './season-utils.js';
-import { buildContentRoutes, contentRoutes, renderContent, phaseEyebrow, publishedRecords, journalCategory, eventPath, safeImageSrc, safeObjectPosition, responsiveSources, newestDate, newestYear } from './content-pages.js';
+import { availableIn, buildContentRoutes, contentRoutes, renderContent, phaseEyebrow, publishedRecords, journalCategory, eventPath, safeImageSrc, safeObjectPosition, responsiveSources, newestDate, newestYear } from './content-pages.js';
 
 const teamName = 'AIR FORCE #12414';
 const organization = 'Ankara İstech Robotics';
@@ -59,7 +59,7 @@ function agendaLinks(t, event) {
   if (availableContent.has('/etkinlikler/')) links.push([t('Etkinlikler', 'Events'), '/etkinlikler/']);
   const path = eventPath(event);
   if (path) links.push([event.title, path]);
-  if (availableContent.has('/gunluk/')) links.push([t('Takım Günlüğü', 'Team journal'), '/gunluk/']);
+  if (availableContent.has('/gunluk/')) links.push([t('Haberler', 'News'), '/gunluk/']);
   return links;
 }
 function teamArchiveLinks(t) {
@@ -72,13 +72,13 @@ function teamArchiveLinks(t) {
 }
 const galleryLinks = t => [[t('Takım galerisi', 'Team gallery'), '/galeri/'], [t('Proje galerisi', 'Project gallery'), '/proje-galerisi/']];
 
-function homeContent(lang = 'tr') {
+function homeContent(lang = 'tr', data) {
   const t = translator(lang);
-  const content = siteContent(lang);
+  const content = data ? localizeRecord(data, lang) : siteContent(lang);
   const event = selectUpcomingEvent(content.events);
   const photo = teamPhoto(content);
   const robot = published(content.robots).sort(newestYear)[0];
-  const news = published(content.news).sort(newestDate).slice(0, 3);
+  const news = published(content.news).filter(item => availableIn(item, lang)).sort(newestDate).slice(0, 3);
   const robotPhoto = robot && img(robot.image, robot.imageAlt || robot.name, 'robot-stage-image', robot.imageWidth, robot.imageHeight);
   const explore = teamArchiveLinks(t).filter(([, href]) => ['/toplumsal-etki/', '/kaynaklar/'].includes(href));
   const updated = formatContentDate(content.season?.updatedAt, lang);
@@ -123,7 +123,7 @@ function homeContent(lang = 'tr') {
     </div>
   </div></section>` : ''}
   ${news.length ? `<section class="section home-news"><div class="container">
-    <div class="section-heading"><h2>${t('Takım Günlüğü', 'Team journal')}</h2><a class="text-link" href="/gunluk/">${t('Tüm yazılar', 'All posts')}${icon()}</a></div>
+    <div class="section-heading"><h2>${t('Haberler', 'News')}</h2><a class="text-link" href="/gunluk/">${t('Tüm yazılar', 'All posts')}${icon()}</a></div>
     <div class="content-grid cols-3">${news.map(item => { const date = formatContentDate(item.date, lang); return `<article class="content-card">
       ${item.image ? `<div class="card-media">${img(item.image, item.imageAlt || item.title)}</div>` : ''}
       <div class="card-body"><div class="article-meta">${date ? `<time class="news-date" datetime="${e(item.date)}">${e(date)}</time>` : ''}<span class="tag">${e(journalCategory(item.category, lang))}</span></div><h3><a href="/gunluk/${e(item.slug)}/">${e(item.title)}</a></h3>${item.summary ? `<p>${e(item.summary)}</p>` : ''}</div>
@@ -142,27 +142,37 @@ function homeDescription(lang) {
     `${teamName} is the FIRST Robotics Competition (FRC) robotics team of İSTEK Ankara Schools in Ankara, Türkiye, preparing for the ${year} season.`);
 }
 
-function buildPages(lang) {
+// A news article exists in the languages it was released in; every other page exists in both.
+const pageLanguages = route => route.kind === 'article' && Array.isArray(route.item?.languages) ? [...route.item.languages] : ['tr', 'en'];
+function buildPages(lang, data = content) {
   const t = translator(lang);
-  const routes = lang === 'tr' ? contentRoutes : buildContentRoutes(content, lang);
+  const routes = lang === 'tr' && data === content ? contentRoutes : buildContentRoutes(data, lang);
+  const own = data !== content;
   return [
-    {path:'/', title:t('Ana Sayfa', 'Home'), description:homeDescription(lang), body:()=>homeContent(lang)},
-    ...routes.map(route => ({...route,body:()=>renderContent(route.kind,route.item,lang)})),
+    {path:'/', title:t('Ana Sayfa', 'Home'), description:homeDescription(lang), body:()=>homeContent(lang, own ? data : undefined)},
+    ...routes.map(route => ({...route,alternateLangs:pageLanguages(route),body:()=>renderContent(route.kind,route.item,lang,data)})),
     {path:'/404.html',title:t('Sayfa bulunamadı', 'Page not found'),hidden:true,description:t('Bu adreste bir sayfa bulunamadı.', 'There is no page at this address.'),body:()=>`<div class="not-found"><p class="lead">${t('Aradığınız sayfa taşınmış ya da hiç var olmamış olabilir. Ana sayfadan devam edebilirsiniz.', 'The page you’re looking for may have moved or may never have existed. You can continue from the home page.')}</p><div class="entry-actions"><a class="button button-gold" href="/">${t('Ana sayfaya dön', 'Back to home')}</a><a class="text-link" href="/robotlar/">${t('Sezon sayfası', 'Season page')}${icon()}</a><a class="text-link" href="/iletisim/">${t('İletişim', 'Contact')}${icon()}</a></div>${lang === 'tr' ? '<p lang="en" class="not-found-en">Page not found. <a class="text-link" href="/en/">Go to the English site</a></p>' : ''}</div>`},
   ].map(page => {
     const path = localizedPath(page.path, lang);
-    return {...page, lang, originalPath:page.path, path, file:path.slice(1) + (path.endsWith('/') ? 'index.html' : '')};
+    return {alternateLangs:['tr', 'en'], ...page, lang, originalPath:page.path, path, file:path.slice(1) + (path.endsWith('/') ? 'index.html' : '')};
   });
 }
 
-export const pages = ['tr', 'en'].flatMap(buildPages);
-const originalPaths = new Set(pages.filter(page => page.lang === 'tr').map(page => page.path));
+// Pages for a given content set; the build uses siteConfig after vite.config.js put the released news in it.
+// Each page keeps the Turkish paths of its own set (sitePaths), so English links are rewritten for that set.
+export function buildSitePages(data = content) {
+  const list = ['tr', 'en'].flatMap(lang => buildPages(lang, data));
+  const sitePaths = new Set(list.filter(page => page.lang === 'tr').map(page => page.path));
+  return list.map(page => ({ ...page, sitePaths }));
+}
+export const pages = buildSitePages();
+const originalPaths = pages[0].sitePaths;
 
-export function pageLinks(html, lang) {
+export function pageLinks(html, lang, paths = originalPaths) {
   if (lang !== 'en') return html;
   // Scope URL conversion to HTML href attributes and known page routes; files and hashes stay intact.
   return html.replace(/(\shref=")(\/(?!\/)[^"#?]*)([^\"]*)"/g, (all, prefix, path, suffix) =>
-    originalPaths.has(path) ? `${prefix}${localizedPath(path, lang)}${suffix}"` : all);
+    paths.has(path) ? `${prefix}${localizedPath(path, lang)}${suffix}"` : all);
 }
 function navHTML(page) {
   const t = translator(page.lang);
@@ -211,7 +221,9 @@ function siteHeader(page) {
   const lang = page.lang || 'tr';
   const t = translator(lang);
   const otherLang = t('en', 'tr');
-  const alternate = localizedPath(page.hidden ? '/' : (page.originalPath || page.path), otherLang);
+  // Without a version in the other language the switch opens that language's section (the news list).
+  const target = page.hidden ? '/' : (page.alternateLangs || ['tr', 'en']).includes(otherLang) ? (page.originalPath || page.path) : (page.parent?.path || '/');
+  const alternate = localizedPath(target, otherLang);
   return `<div class="page-loader" aria-hidden="true">
     <div class="page-loader-content">
       <div class="page-loader-emblem"><img class="page-loader-pegasus" src="/assets/pegasus-480.webp" alt="" width="480" height="480" fetchpriority="high" decoding="sync"><span class="page-loader-shine"></span></div>
@@ -226,7 +238,7 @@ function siteHeader(page) {
       <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="navigation" aria-label="${t('Menüyü aç', 'Open menu')}" hidden>
         <span>${t('Menü', 'Menu')}</span><i aria-hidden="true"></i>
       </button>
-      <nav id="navigation" aria-label="${t('Ana menü', 'Main menu')}">${pageLinks(navHTML(page), lang)}</nav>
+      <nav id="navigation" aria-label="${t('Ana menü', 'Main menu')}">${pageLinks(navHTML(page), lang, page.sitePaths)}</nav>
       <a class="language-switch" href="${e(alternate)}" hreflang="${otherLang}" lang="${otherLang}" aria-label="${t('EN – Switch to English', 'TR – Türkçeye geç')}">${t('EN', 'TR')}</a>
     </div>
   </header>`;
@@ -379,19 +391,21 @@ export function renderPage(html,page) {
   const canonical=publicUrl(page.path);
   const ogImage=publicUrl('/assets/og-image.jpg');
   const noindex = page.hidden || page.noindex;
-  const alternates = noindex ? '' : ['tr', 'en', 'x-default'].map(code => {
+  const languages = page.alternateLangs || ['tr', 'en'];
+  const translated = languages.includes(t('en', 'tr'));
+  const alternates = noindex ? '' : [...languages, 'x-default'].map(code => {
     const path = localizedPath(originalPath, code === 'x-default' ? 'tr' : code);
     return `<link rel="alternate" hreflang="${code}" href="${e(publicUrl(path) || path)}" vite-ignore>`;
   }).join('');
   const structuredData = buildStructuredData(page, lang);
   return html
     .replace('<html lang="tr">', `<html lang="${lang}">`)
-    .replace('<!-- site-hero -->', () => pageLinks(renderHomeHero(lang), lang))
-    .replace('<!-- site-head -->',()=>`<meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="theme-color" content="#0b1728"><meta name="description" content="${e(page.description)}"><title>${e(title)}</title><meta property="og:title" content="${e(title)}"><meta property="og:description" content="${e(page.description)}"><meta property="og:type" content="website"><meta property="og:site_name" content="${teamName}"><meta property="og:locale" content="${t('tr_TR', 'en_GB')}"><meta property="og:locale:alternate" content="${t('en_GB', 'tr_TR')}"><meta name="twitter:card" content="${ogImage ? 'summary_large_image' : 'summary'}"><meta name="twitter:title" content="${e(title)}"><meta name="twitter:description" content="${e(page.description)}">${noindex ? '<meta name="robots" content="noindex, follow">':''}${canonical&&!noindex ? `<link rel="canonical" href="${e(canonical)}"><meta property="og:url" content="${e(canonical)}">`:''}${ogImage ? `<meta property="og:image" content="${e(ogImage)}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="${e(t('AIR FORCE #12414: lacivert zeminde Pegasus figürü', 'AIR FORCE #12414: the Pegasus on a navy background'))}"><meta name="twitter:image" content="${e(ogImage)}">`:''}${structuredData}<link rel="icon" href="/favicon.ico?v=2" sizes="48x48"><link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png?v=2"><link rel="icon" type="image/png" sizes="16x16" href="/assets/favicon-16.png?v=2"><link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-touch-icon.png?v=2"><link rel="manifest" href="/manifest.webmanifest?v=2"><link rel="preload" href="/assets/fonts/e4af272ccee01ff0-s.p.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/styles.css">`)
+    .replace('<!-- site-hero -->', () => pageLinks(renderHomeHero(lang), lang, page.sitePaths))
+    .replace('<!-- site-head -->',()=>`<meta name="viewport" content="width=device-width, initial-scale=1.0"><meta name="theme-color" content="#0b1728"><meta name="description" content="${e(page.description)}"><title>${e(title)}</title><meta property="og:title" content="${e(title)}"><meta property="og:description" content="${e(page.description)}"><meta property="og:type" content="website"><meta property="og:site_name" content="${teamName}"><meta property="og:locale" content="${t('tr_TR', 'en_GB')}">${translated ? `<meta property="og:locale:alternate" content="${t('en_GB', 'tr_TR')}">` : ''}<meta name="twitter:card" content="${ogImage ? 'summary_large_image' : 'summary'}"><meta name="twitter:title" content="${e(title)}"><meta name="twitter:description" content="${e(page.description)}">${noindex ? '<meta name="robots" content="noindex, follow">':''}${canonical&&!noindex ? `<link rel="canonical" href="${e(canonical)}"><meta property="og:url" content="${e(canonical)}">`:''}${ogImage ? `<meta property="og:image" content="${e(ogImage)}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="${e(t('AIR FORCE #12414: lacivert zeminde Pegasus figürü', 'AIR FORCE #12414: the Pegasus on a navy background'))}"><meta name="twitter:image" content="${e(ogImage)}">`:''}${page.kind === 'article' && page.item?.versionId ? `<meta name="af-content-version" content="${e(page.item.versionId)}">` : ''}${structuredData}<link rel="icon" href="/favicon.ico?v=2" sizes="48x48"><link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32.png?v=2"><link rel="icon" type="image/png" sizes="16x16" href="/assets/favicon-16.png?v=2"><link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-touch-icon.png?v=2"><link rel="manifest" href="/manifest.webmanifest?v=2"><link rel="preload" href="/assets/fonts/e4af272ccee01ff0-s.p.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/styles.css">`)
     .replace('<meta charset="UTF-8">', () => `<meta charset="UTF-8"><script>${loaderBootstrap}</script>`)
     .replace('<!-- site-header -->',()=>siteHeader(page))
     .replace('<link rel="stylesheet" href="/styles.css">', '<link rel="stylesheet" href="/styles.css"><link rel="stylesheet" href="/content-extras.css"><link rel="stylesheet" href="/redesign.css"><link rel="stylesheet" href="/page-redesign.css"><link rel="stylesheet" href="/page-loader.css">')
-    .replace('<!-- site-content -->',()=>pageLinks(home ? page.body() : `<header class="page-heading"><nav class="breadcrumb" aria-label="${t('Sayfa yolu', 'Breadcrumb')}"><a href="/">${t('Ana sayfa', 'Home')}</a><span aria-hidden="true">/</span>${page.parent ? `<a href="${e(page.parent.path)}">${e(page.parent.title)}</a><span aria-hidden="true">/</span>` : ''}<span>${e(page.title)}</span></nav><h1>${e(page.title)}</h1>${pageIntroduction(page)}</header>${page.body()}`, lang))
+    .replace('<!-- site-content -->',()=>pageLinks(home ? page.body() : `<header class="page-heading"><nav class="breadcrumb" aria-label="${t('Sayfa yolu', 'Breadcrumb')}"><a href="/">${t('Ana sayfa', 'Home')}</a><span aria-hidden="true">/</span>${page.parent ? `<a href="${e(page.parent.path)}">${e(page.parent.title)}</a><span aria-hidden="true">/</span>` : ''}<span>${e(page.title)}</span></nav><h1>${e(page.title)}</h1>${pageIntroduction(page)}</header>${page.body()}`, lang, page.sitePaths))
     .replace('<!-- site-footer -->',()=>siteFooter(lang))
     .replace('</head>', () => `${alternates}</head>`);
 }

@@ -606,3 +606,28 @@ test('copy follows the content that exists: no robots, no sponsors', () => {
     assert.match(renderContent('frc', undefined, 'tr'), /AIR FORCE robotlarını keşfedin/);
   } finally { siteConfig.robots = previous; }
 });
+
+test('english routes and lists skip articles that have no english version', async () => {
+  const { availableIn } = await import('./content-pages.js');
+  const { toNewsRecords } = await import('./release-content.js');
+  const { readFileSync } = await import('node:fs');
+  const news = toNewsRecords(JSON.parse(readFileSync(new URL('./scripts/fixtures/release.sample.json', import.meta.url), 'utf8')));
+  const data = { ...siteConfig, news };
+  assert.equal(availableIn({}, 'en'), true);
+  assert.equal(availableIn({ languages: ['tr'] }, 'en'), false);
+  assert.equal(availableIn({ languages: ['tr'] }, 'tr'), true);
+  assert.equal(availableIn({ languages: ['tr', 'en'] }, 'en'), true);
+  const articles = lang => buildContentRoutes(data, lang).filter(route => route.kind === 'article').map(route => route.path);
+  assert.deepEqual(articles('tr'), ['/gunluk/iki-dilli/', '/gunluk/sadece-tr/', '/gunluk/teknik-not/']);
+  assert.deepEqual(articles('en'), ['/gunluk/iki-dilli/', '/gunluk/teknik-not/']);
+  const english = renderContent('news', undefined, 'en', data);
+  assert.doesNotMatch(english, /sadece-tr/);
+  assert.match(english, /Sample news: a bilingual post/);
+  assert.match(renderContent('news', undefined, 'tr', data), /href="\/gunluk\/sadece-tr\/"/);
+  const route = buildContentRoutes(data, 'en').find(item => item.path === '/gunluk/iki-dilli/');
+  assert.equal(route.parent.title, 'News');
+  assert.equal(route.item.versionId, 'v-en-1');
+  assert.equal(buildContentRoutes(data, 'tr').find(item => item.kind === 'news').title, 'Haberler');
+  assert.match(renderContent('article', route.item, 'en'), /Back to news/);
+  assert.match(renderContent('article', news[0], 'tr'), /Haberlere dön/);
+});

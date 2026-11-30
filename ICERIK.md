@@ -1,6 +1,6 @@
 # AIR FORCE içerik rehberi
 
-Takım içeriği `site-config.js` dosyasından yönetilir. Fotoğraf, PDF ve diğer dosyaları `public/assets/` klasörüne koyun. Tüm ana bölümlerin sayfaları hazırdır; içerik gelince yeniden tasarım gerekmez.
+Takım içeriği `site-config.js` dosyasından yönetilir; haberler bunun dışındadır, takım panelinden yönetilir (aşağıdaki **Haberler** bölümü). Fotoğraf, PDF ve diğer dosyaları `public/assets/` klasörüne koyun. Tüm ana bölümlerin sayfaları hazırdır; içerik gelince yeniden tasarım gerekmez.
 
 ## Taslak → yayın
 
@@ -9,11 +9,11 @@ Dosyanın sonundaki `contentTemplates` örneklerinden ihtiyacınız olan kaydı 
 1. `status: "draft"` olarak başlayın. Taslak, sitede ve arşiv aramasında görünmez.
 2. Gerçek metinleri, görselleri ve bağlantıları doldurun.
 3. Hazır olduğunda `status: "published"` yapın.
-4. `npm run build` ile yeniden üretin. Robot/proje/Takım Günlüğü yazısı/etkinlik sayfası ve arşiv bağlantısı oluşur.
+4. `npm run build` ile yeniden üretin. Robot/proje/etkinlik sayfası ve arşiv bağlantısı oluşur.
 
 **Durumu olmayan kayıtlar da yayımlanmaz.** Bu kural öğrenci, mentor, tarihçe, ödül, kaynak, galeri, video, etkinlik ve SSS kayıtlarında da geçerlidir. Genel takım kimliği, ana takım fotoğrafı ve mevcut sponsor listesi bağımsızdır.
 
-Takım Günlüğü, proje ve kaynak arşivlerinin bağlantıları yayımlanmış içerik eklendiğinde menüye gelir (Takım Günlüğü menüde **Gündem** grubunda, Etkinlikler ile birlikte yer alır). Yayımlanmış etkinlik varsa `/etkinlikler/` sayfası açılır. Takım galerisi ve Proje galerisi, **Galeriler** menüsünde her zaman erişilebilir. Fotoğraf veya video gelene kadar kısa bir açıklama gösterilir.
+Haberler, proje ve kaynak arşivlerinin bağlantıları yayımlanmış içerik eklendiğinde menüye gelir (Haberler menüde **Gündem** grubunda, Etkinlikler ile birlikte yer alır). Yayımlanmış etkinlik varsa `/etkinlikler/` sayfası açılır. Takım galerisi ve Proje galerisi, **Galeriler** menüsünde her zaman erişilebilir. Fotoğraf veya video gelene kadar kısa bir açıklama gösterilir.
 
 ## Türkçe ve İngilizce içerik
 
@@ -35,7 +35,7 @@ Sezon ve okul bilgisi, ana takım fotoğrafının alternatif metni ve sponsorluk
 | `robots` | Robot arşivi ve detayları |
 | `projects` | Toplumsal etki arşivi ve detayları |
 | `resources` | Konuya göre filtrelenen kaynak kütüphanesi |
-| `news` | Takım Günlüğü (`/gunluk/`) ve ayrı yazı sayfaları |
+| `news` | Boş kalır. Haberler (`/gunluk/`) panelden gelir; bkz. **Haberler** |
 | `gallery`, `videos` | Fotoğraf galerisi ve video bağlantıları |
 | `sponsors` | Gerçek takım sponsorları; okul `schoolMark`, organizatör `frcOrganizer` alanındadır |
 | `sponsorNeeds` | Sponsorlarımız ve Sponsor olun sayfalarının ortak ihtiyaç listesi |
@@ -102,17 +102,28 @@ Ana sayfa ve sezon sayfasında, yayımlanmış etkinlikler arasından tarihi en 
 `results`: `{ event: "Etkinlik adı", date: "Gerçek tarih", result: "Doğrulanmış sonuç" }`.
 `mechanisms` metin listesi olabilir. `photos` aşağıdaki galeri biçimini kullanır. Boş CAD/kod/video bağlantıları aktif düğme oluşturmaz.
 
-Robotlar sezon yılına göre yeniden eskiye sıralanır. Günlük yazılarının tarihlerini `YYYY-MM-DD` (yıl-ay-gün) biçiminde yazın; yazılar da yeniden eskiye sıralanır. Başlığı veya robot adı boş kayıtlar, yayımlanmış olarak işaretlense bile detay sayfası oluşturmaz. Aynı listede iki yayımlanmış kaydın slug değeri aynıysa derleme açıklayıcı bir hata ile durur; slug değerlerinden birini düzeltin.
+Robotlar sezon yılına göre yeniden eskiye sıralanır. Proje ve etkinlik tarihlerini `YYYY-MM-DD` (yıl-ay-gün) biçiminde yazın; kayıtlar yeniden eskiye sıralanır. Başlığı veya robot adı boş kayıtlar, yayımlanmış olarak işaretlense bile detay sayfası oluşturmaz. Aynı listede iki yayımlanmış kaydın slug değeri aynıysa derleme açıklayıcı bir hata ile durur; slug değerlerinden birini düzeltin.
 
-## Proje, Takım Günlüğü ve etkinlik sayfaları
+## Haberler
 
-`contentTemplates.project` ve `contentTemplates.news` örneklerini kullanın. `slug`, başlık ve `status` gereklidir. Yayımlanan proje `/toplumsal-etki/slug/`, Takım Günlüğü yazısı (`news`) `/gunluk/slug/` adresini alır. Eski `/haberler/...` ve `/en/news/...` adresleri `vercel.json` içindeki kalıcı yönlendirmelerle `/gunluk/...` ve `/en/journal/...` adreslerine gider.
+Haberler **takım panelinden** (`/panel/`) yazılır, onaylanır ve yayımlanır. `site-config.js` içindeki `news` dizisi **boş kalır**: panelde yayımlanmış haber varken bu dizi doluysa derleme `Haberler panelden yönetiliyor; site-config.js news dizisini boşaltın.` hatasıyla durur. `contentTemplates.news` yalnız eski biçimin örneğidir.
 
-Takım Günlüğü yazılarında `category` yalnızca şu dört değerden biri olmalıdır: `Takımdan`, `Özel Günler`, `FRC Gelişmeleri`, `Teknik` (İngilizce karşılıkları sayfada otomatik gösterilir). Boş veya tanımsız kategori "Takımdan" olarak yayımlanır. Filtre düğmeleri bu sırayı izler ve yalnızca kullanılan kategorileri gösterir.
+- Derleme (`npm run build`) önce `scripts/fetch-release.mjs` betiğini çalıştırır. Betik panelin yayın paketini (`get_build_release`) okur, onaylı kapak görsellerini `public/assets/news/` altına indirir ve paketi `.release/news.json` dosyasına yazar. Bu iki konum git'e girmez.
+- Supabase değişkenleri (`SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`) yoksa yerel derleme boş paketle sürer; haber listesi boş durum metnini gösterir. Üretim derlemesinde (`RELEASE_REQUIRED=1`) değişkenler zorunludur. Paket okunamazsa, geçersizse ya da bir kapak inmezse derleme her ortamda durur.
+- Yerel deneme: `RELEASE_FIXTURE=sample npm run build` ya da `npm run build:sample`. Üç örnek haber (`iki-dilli`, `sadece-tr`, `teknik-not`) `scripts/fixtures/release.sample.json` dosyasından gelir. Denemeden sonra `npm run build` ile örnekler temizlenir. Üretim derlemesi örnek paketi kabul etmez.
+- Bölümün görünen adı **Haberler / News**; adresler `/gunluk/slug/` ve `/en/journal/slug/` olarak kalır. Eski `/haberler/...` ve `/en/news/...` adresleri `vercel.json` içindeki kalıcı yönlendirmelerle `/gunluk/...` ve `/en/journal/...` adreslerine gider.
+- İngilizce sürümü onaylanmamış haberin İngilizce sayfası, `hreflang="en"` bağlantısı ve site haritasında İngilizce karşılığı olmaz; İngilizce liste ve ana sayfa kartlarında görünmez. Türkçe sayfadaki dil düğmesi İngilizce haber listesine gider.
+- Her haber sayfası `<meta name="af-content-version">` ile yayımlanan sürümü, `dist/release.json` dosyası derlemenin paket numarasını (`releaseId`) taşır.
+
+Haber kategorileri sabittir: `Takımdan`, `Özel Günler`, `FRC Gelişmeleri`, `Teknik` (İngilizce karşılıkları sayfada otomatik gösterilir). Filtre düğmeleri bu sırayı izler ve yalnızca kullanılan kategorileri gösterir.
+
+## Proje ve etkinlik sayfaları
+
+`contentTemplates.project` örneğini kullanın. `slug`, başlık ve `status` gereklidir. Yayımlanan proje `/toplumsal-etki/slug/` adresini alır.
 
 **Etkinlikler (`events`).** `contentTemplates.event` örneğini kullanın. `slug` (küçük harf, rakam, tire), `title` ve `status: "published"` olan etkinlik `/etkinlikler/slug/` adresinde ayrı sayfa alır; slug veya başlık yoksa yalnızca `url` ile resmî FIRST bağlantısı gösterilir. Alanlar: `summary`, `date`, `startDate`/`endDate` (`YYYY-AA-GG`), `location`, `city`, `country`, `url`, `program`, `results`, `photos` ve `en` (`date`, `location`, `summary`). `program` maddeleri `contentTemplates.eventProgramItem`, sonuçlar `contentTemplates.eventResult` biçimindedir; her biri yalnızca `status: "published"` ve başlık/sonuç alanı doluysa görünür. Program, Sonuçlar ve Fotoğraflar bölümleri içerik yoksa sayfada hiç yer almaz. İki yayımlanmış etkinliğe aynı slug verilirse derleme hata ile durur.
 
-Projeler: `goal`, `audience`, `description`, `date`, `results`, `evidenceUrl`, `photos`. Uzun anlatım için `paragraphs: ["İlk paragraf", "İkinci paragraf"]` eklenebilir. Haberlerde `summary` kısa giriş, `paragraphs` yazının tamamıdır. Metinler HTML olarak çalıştırılmaz; ayrı paragraflar kullanın.
+Projeler: `goal`, `audience`, `description`, `date`, `results`, `evidenceUrl`, `photos`. Uzun anlatım için `paragraphs: ["İlk paragraf", "İkinci paragraf"]` eklenebilir. Metinler HTML olarak çalıştırılmaz; ayrı paragraflar kullanın.
 
 Etki sayıları, ödüller ve yarışma sonuçları doğrulandıktan sonra yayımlanmalı. Deneme isimleri veya uydurma sonuçlar doldurmayın.
 
@@ -231,7 +242,7 @@ Eski içerik, hiç içerik olmamasından kötüdür. Bir kanalı en az ayda bir 
 | Sorumluluk | Kim | Ne sıklıkla |
 | --- | --- | --- |
 | Site sahibi (teknik bakım, yayın) | Yazılım ekibinden 1 öğrenci + 1 mentor | Ayda bir kontrol |
-| Takım Günlüğü, fotoğraf ve video | Medya ekibi | Her etkinlikten sonraki 1 hafta içinde |
+| Haberler (panel), fotoğraf ve video | Medya ekibi | Her etkinlikten sonraki 1 hafta içinde |
 | Robot sayfası | Teknik lider | Robot tanıtımında, her etkinlikten sonra |
 | Sponsor sayfaları ve dosyası | İş geliştirme ekibi | Yeni sponsor geldiğinde; dosya yılda bir |
 | İngilizce çeviriler | Her bölümün sorumlusu | Türkçe içerikle aynı gün |

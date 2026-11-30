@@ -1,4 +1,4 @@
-import { siteConfig as content } from './site-config.js';
+import { siteConfig as content, siteConfig } from './site-config.js';
 import { selectUpcomingEvent, isUpcomingEvent, isCalendarDate, formatContentDate, eventPhase } from './season-utils.js';
 import { localizeRecord, siteContent, translator } from './locale.js';
 import { icon, linkIconName, labelWithIcon } from './icons.js';
@@ -8,6 +8,8 @@ const e = escapeHtml;
 
 // Only deliberately published records enter public pages or generated routes.
 export const publishedRecords = (items = []) => (Array.isArray(items) ? items : []).filter(item => item && typeof item === 'object' && item.status === 'published');
+// Released news carry the languages they were approved in; records without the field exist in both.
+export const availableIn = (item, lang) => !Array.isArray(item?.languages) || item.languages.includes(lang);
 export function safeHref(value) {
   if (typeof value !== 'string' || !value || /[\\\u0000-\u0020]/.test(value)) return '';
   if ((value.startsWith('/') && !value.startsWith('//')) || /^#[a-zA-Z0-9_-]+$/.test(value)) return value;
@@ -133,7 +135,7 @@ const routes = [
   ['impact', '/toplumsal-etki/', 'Toplumsal etki', 'Robotun ötesinde', 'AIR FORCE eğitim, paylaşım ve toplumsal etki projeleri.'],
   ['resources', '/kaynaklar/', 'Kaynaklar', 'Öğren, üret, paylaş', 'AIR FORCE teknik kaynakları: mekanik, elektronik, yazılım, strateji ve takım çalışmaları.'],
   ['events', '/etkinlikler/', 'Etkinlikler', 'Sezon takvimi', 'AIR FORCE #12414’ün katıldığı FIRST Robotics Competition etkinlikleri: tarih, konum ve resmî bağlantılar.'],
-  ['news', '/gunluk/', 'Takım Günlüğü', 'AIR FORCE günlüğü', 'AIR FORCE #12414 takım günlüğü: takımdan haberler, özel günler, FRC gelişmeleri ve teknik yazılar.'],
+  ['news', '/gunluk/', 'Haberler', 'AIR FORCE haberleri', 'AIR FORCE #12414 haberleri: takımdan haberler, özel günler, FRC gelişmeleri ve teknik yazılar.'],
   ['gallery', '/galeri/', 'Takım galerisi', 'Takım ve etkinlik fotoğrafları', 'AIR FORCE #12414 takım, atölye ve yarışma fotoğrafları ile videoları.'],
   ['projectGallery', '/proje-galerisi/', 'Proje galerisi', 'Sosyal sorumluluk', 'AIR FORCE #12414 sosyal sorumluluk projelerinin fotoğraf albümleri.'],
   ['frc', '/frc/', 'FIRST & FRC', 'Bir robotun ötesi', 'FIRST Robotics Competition ve AIR FORCE takımının yer aldığı robotik programı.'],
@@ -151,7 +153,7 @@ const englishMetadata = {
   impact: ['Community impact', 'Beyond the robot', 'Education, outreach and community projects by AIR FORCE.'],
   resources: ['Resources', 'Learning and sharing', 'AIR FORCE resources for mechanical design, electronics, software, strategy and team operations.'],
   events: ['Events', 'Season calendar', 'FIRST Robotics Competition events AIR FORCE #12414 takes part in: dates, venues and official links.'],
-  news: ['Team journal', 'AIR FORCE journal', 'The AIR FORCE #12414 team journal: team news, special days, FRC updates and technical posts.'],
+  news: ['News', 'AIR FORCE news', 'News from AIR FORCE #12414: team news, special days, FRC updates and technical posts.'],
   gallery: ['Team gallery', 'Team and event photos', 'Photos and videos of AIR FORCE #12414 in the workshop and at competitions.'],
   projectGallery: ['Project gallery', 'Community outreach', 'Photo albums from AIR FORCE #12414 community outreach projects.'],
   frc: ['FIRST & FRC', 'Beyond the robot', 'Learn about FIRST Robotics Competition, the robotics program AIR FORCE takes part in.'],
@@ -190,8 +192,10 @@ export function buildContentRoutes(data = content, lang = 'tr') {
       seenSlugs.add(item.slug);
     }
     const entries = routable(items).sort(kind === 'robot' ? newestYear : kind === 'event' ? newestStart : newestDate);
-    const parent = { robot: [t('Sezon ve robotlar', 'Season and robots'), '/robotlar/'], project: [t('Toplumsal etki', 'Community impact'), '/toplumsal-etki/'], event: [t('Etkinlikler', 'Events'), '/etkinlikler/'], article: [t('Takım Günlüğü', 'Team journal'), '/gunluk/'] }[kind];
+    const parent = { robot: [t('Sezon ve robotlar', 'Season and robots'), '/robotlar/'], project: [t('Toplumsal etki', 'Community impact'), '/toplumsal-etki/'], event: [t('Etkinlikler', 'Events'), '/etkinlikler/'], article: [t('Haberler', 'News'), '/gunluk/'] }[kind];
     for (const entry of entries) {
+      // An article without an approved English version gets no English page.
+      if (kind === 'article' && !availableIn(entry, lang)) continue;
       const path = `${prefix}${entry.slug}/`;
       const item = lang === 'en' ? localizeRecord(entry, lang) : entry;
       const record = { kind, path, file: `${path.slice(1)}index.html`, title: item.title || item.name, kicker: kind === 'article' ? journalCategory(item.category, lang) : kind === 'event' ? t('Etkinlik', 'Event') : item.year || item.category || 'AIR FORCE 12414', description: kind === 'event' ? eventDescription(item) : item.description || item.summary || item.title || item.name, noindex: false, item, parent: { title: parent[0], path: parent[1] } };
@@ -442,13 +446,13 @@ function event({ content, t, date, lang }, item = {}) {
   <div class="section entry-actions">${anchor(t('Tüm etkinlikler', 'All events'), '/etkinlikler/', 'button button-outline', false, true)}${anchor(t('Takım galerisi', 'Team gallery'), '/galeri/')}</div>`;
 }
 function news({ content, t, date, lang }) {
-  const entries = routable(content.news).sort(newestDate);
+  const entries = routable(content.news).filter(item => availableIn(item, lang)).sort(newestDate);
   if (!entries.length) return emptyCollection(t('Yazı henüz yayımlanmadı', 'No posts published yet'), t('Güncel sezon durumuna ve yarışma takvimine sezon sayfasından ulaşabilirsiniz.', 'Visit the season page for our latest update and competition schedule.'), t('Sezon sayfası', 'Season page'), '/robotlar/');
   const present = new Set(entries.map(item => journalCategory(item.category, lang)));
   const categories = journalCategories.map(pair => journalCategory(pair[0], lang)).filter(name => present.has(name));
   return `<section class="section" data-collection>${filterBar(categories, t('Yazı ara', 'Search posts'), t)}<div class="archive-grid news-grid">${entries.map(item => { const category = journalCategory(item.category, lang); return `<article class="archive-card" ${filterAttrs(category, `${item.title} ${item.summary || ''} ${category}`)}><a class="card-media" href="/gunluk/${e(item.slug)}/" aria-label="${e(t(`${item.title} yazısını okuyun`, `Read ${item.title}`))}">${itemImage(item)}</a><div class="card-body"><div class="article-meta"><span class="tag">${e(category)}</span><span>${e(date(item.date))}</span></div><h3>${e(item.title)}</h3>${para(item.summary)}${anchor(t('Yazıyı okuyun', 'Read the post'), `/gunluk/${item.slug}/`)}</div></article>`; }).join('')}</div>${filterEmpty(t)}</section>`;
 }
-function article({ t, date, lang }, item = {}) { return `<article class="article-content section"><div class="article-meta"><span class="tag">${e(journalCategory(item.category, lang))}</span><span>${e(date(item.date))}</span></div>${item.image ? `<figure class="article-cover">${itemImage(item)}</figure>` : ''}<p class="lead">${e(item.summary)}</p><div class="article-body">${(item.paragraphs || []).map(para).join('')}</div>${item.url ? anchor(t('İlgili bağlantı', 'Related link'), item.url, 'text-link', true) : ''}</article><div class="section">${anchor(t('Takım Günlüğü’ne dön', 'Back to the journal'), '/gunluk/', 'button button-outline', false, true)}</div>`; }
+function article({ t, date, lang }, item = {}) { return `<article class="article-content section"><div class="article-meta"><span class="tag">${e(journalCategory(item.category, lang))}</span><span>${e(date(item.date))}</span></div>${item.image ? `<figure class="article-cover">${itemImage(item)}</figure>` : ''}<p class="lead">${e(item.summary)}</p><div class="article-body">${(item.paragraphs || []).map(para).join('')}</div>${item.url ? anchor(t('İlgili bağlantı', 'Related link'), item.url, 'text-link', true) : ''}</article><div class="section">${anchor(t('Haberlere dön', 'Back to news'), '/gunluk/', 'button button-outline', false, true)}</div>`; }
 function gallery({ content, t }) {
   const photos = allPhotos(content, t), videos = publicVideos(content.videos), albums = eventAlbums(content);
   const navigation = galleryNav('/galeri/', t);
@@ -625,9 +629,9 @@ function contact({ content, t }) {
 }
 
 const renderers = { team, history, awards, robots, robot, impact, project, resources, events, event, news, article, gallery, projectGallery, frc, sponsors, support, privacy, contact };
-export function renderContent(kind, item, lang = 'tr') {
+export function renderContent(kind, item, lang = 'tr', data = siteConfig) {
   if (!Object.hasOwn(renderers, kind)) throw new Error(`Unknown content page: ${kind}`);
-  const content = siteContent(lang);
+  const content = data === siteConfig ? siteContent(lang) : localizeRecord(data, lang);
   const t = translator(lang);
   const date = (value) => formatContentDate(value, lang) || value;
   return renderers[kind]({ content, t, date, lang }, item && lang === 'en' ? localizeRecord(item, lang) : item);

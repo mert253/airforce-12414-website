@@ -9,6 +9,7 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "build": "node scripts/fetch-release.mjs && vite build",
+    "build:sample": "node scripts/fetch-release.mjs --fixture=sample && vite build",
     "test": "node --test \"*.test.js\" \"server/**/*.test.js\" \"panel/**/*.test.js\" \"scripts/**/*.test.js\"",
     "preview": "vite preview --host 127.0.0.1",
     "check:build": "node scripts/check-build.mjs",
