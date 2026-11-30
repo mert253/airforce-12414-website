@@ -94,13 +94,32 @@ test('fails on an HTTP error even outside production', async (t) => {
 test('fails when a cover cannot be downloaded', async (t) => {
   const server = await fakeSupabase(t, (request, response) => {
     if (request.url.startsWith('/rest/')) return json(response, 200, sample());
-    response.writeHead(404); response.end();
+    response.writeHead(500); response.end();
   });
   const root = workspace(t);
   const result = await run(root, { SUPABASE_URL: server.url, SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_test' });
   assert.equal(result.code, 1);
   assert.match(result.stderr, /news\/iki-dilli-1a2b3c4d\.webp|news\/sadece-tr-5e6f7a8b\.webp/);
   assert.equal(existsSync(releaseFile(root)), false);
+});
+
+test('a removed cover (HTTP 404) is dropped with a warning and the build continues', async (t) => {
+  const server = await fakeSupabase(t, (request, response) => {
+    if (request.url.startsWith('/rest/')) return json(response, 200, sample());
+    if (request.url.endsWith('/news/iki-dilli-1a2b3c4d.webp')) { response.writeHead(404); return response.end(); }
+    response.writeHead(200, { 'content-type': 'image/webp' }); return response.end(webp);
+  });
+  const root = workspace(t);
+  const result = await run(root, { SUPABASE_URL: server.url, SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_secret_value' });
+  assert.equal(result.code, 0, result.stderr);
+  assert.match(result.stderr, /news\/iki-dilli-1a2b3c4d\.webp/);
+  assert.doesNotMatch(result.stderr + result.stdout, /sb_publishable_secret_value/);
+  const written = JSON.parse(readFileSync(releaseFile(root), 'utf8'));
+  const expected = sample();
+  expected.articles[0].tr.cover = null;
+  expected.articles[0].en.cover = null;
+  assert.deepEqual(written, expected);
+  assert.deepEqual(covers(root), ['sadece-tr-5e6f7a8b.webp']);
 });
 
 test('writes empty release locally without supabase env', async (t) => {

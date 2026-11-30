@@ -32,21 +32,24 @@ Supabase ücretsiz (Free) planda yedek almaz; yedek bu betikle alınır. Sahibi:
 - **Sıklık:** her hafta bir kez (pazar akşamı). Yarışma haftasında (ör. Ankara Regional, 21 Mart 2027) her gün. Büyük bir toplu değişiklikten (üye devri, çok sayıda haber) önce ayrıca bir kez.
 - **Gerekenler (yöneticinin makinesi):** Node 24 ve `npm ci`; `supabase db dump` için çalışan Docker (CLI `pg_dump`'ı bir kapsayıcıda çalıştırır); `tar` (Windows 10+, macOS, Linux'ta hazır); `age` (`winget install FiloSottile.age`, `brew install age` ya da `apt install age`).
 - **Değişkenler** (`.env.local` ya da yalnız o oturumda; asla commit edilmez): `SUPABASE_DB_URL` (Project Settings → Database → Connection string, şifresiyle; gizli), `SUPABASE_URL`, `SUPABASE_SECRET_KEY` (gizli), `BACKUP_AGE_RECIPIENT` (mentorun `age1...` açık anahtarı).
-- **Çalıştırma:** `npm run backup`. Betik şemayı (`public`, `app`) ve tüm veriyi döker, `media-private` kovasındaki her dosyayı indirir, hepsini tek `tar` dosyasında toplar ve `age` ile mentorun anahtarına şifreler: `.backup/af12414-<YYYY-MM-DD>.tar.age`. Şifresiz ara klasör her durumda silinir. Değişken ya da araç eksikse betik Türkçe bir iletiyle durur (çıkış kodu 1) ve gizli değer yazdırmaz.
+- **Çalıştırma:** `npm run backup`. Betik şemayı (`public`, `app`), tüm veriyi ve hesapları (`auth` şeması: `auth.users`, `auth.identities`) döker, `media-private` kovasındaki her dosyayı indirir, hepsini tek `tar` dosyasında toplar ve `age` ile mentorun anahtarına şifreler: `.backup/af12414-<YYYY-MM-DD>.tar.age`. Şifresiz ara klasör her durumda silinir. Değişken ya da araç eksikse betik Türkçe bir iletiyle durur (çıkış kodu 1) ve gizli değer yazdırmaz.
 - **Saklama:** `.tar.age` dosyası okulun onayladığı Google Drive klasörüne yüklenir (`.backup/` git'e girmez). Son 8 haftalık yedek ve her yarışmanın son günlük yedeği tutulur; eskiler silinir. Şifresiz döküm hiçbir yere yüklenmez.
-- **Anahtar:** özel `age` anahtarı yalnız mentordadır; ikinci bir kopyası okulda kilitli bir yerde (kâğıt ya da şifreli USB) durur. Anahtar kaybolursa eski yedekler açılamaz: yeni anahtar üretilir, `BACKUP_AGE_RECIPIENT` güncellenir ve hemen yeni bir yedek alınır.
+- **Anahtar:** yedek (`auth.sql`) üyelerin parola özetlerini içerir; özel `age` anahtarı veritabanının kendisi kadar gizlidir. Özel anahtar yalnız mentordadır; ikinci bir kopyası okulda kilitli bir yerde (kâğıt ya da şifreli USB) durur. Anahtar kaybolursa eski yedekler açılamaz: yeni anahtar üretilir, `BACKUP_AGE_RECIPIENT` güncellenir ve hemen yeni bir yedek alınır.
 - Ücretsiz planda proje bir hafta kullanılmazsa duraklar; yedekten önce Supabase panelinden uyandırılır. Pro'ya geçiş Mart 2027'den önce yeniden değerlendirilir; geçilse de bu betik ayda en az bir kez çalışmayı sürdürür (Supabase yedeği aynı projenin içindedir, Drive'daki kopya ondan bağımsızdır).
 
 ## Aylık geri yükleme provası
 
 Ayda bir, yedek **ayrı bir deneme projesine** (staging ya da üretim değil: boş bir ücretsiz proje ya da yerel `supabase start`) geri yüklenir. Amaç yedeğin açıldığını ve izinlerin geri geldiğini görmektir.
 
+Geri yükleme sırası değişmez: şema (göçler) → hesaplar (`auth.sql`) → veri (`data.sql`) → depolama dosyaları (`media-private/`).
+
 1. Mentor dosyayı çözer: `age -d -i <özel-anahtar> -o yedek.tar.gz af12414-<tarih>.tar.age`, sonra `tar -xzf yedek.tar.gz`.
 2. Deneme projesine göçler uygulanır: `supabase link --project-ref <deneme>` ve `supabase db push` (yerelde `supabase start` göçleri zaten uygular). Göçler şemayı, RLS kurallarını ve kovaları kurar; `data/schema.sql` yalnız göçlerle karşılaştırmak içindir.
-3. Veri yüklenir: `psql "<deneme projesinin bağlantı adresi>" -f data/data.sql`.
-4. Bir haber ve bir özel dosya denetlenir: geri yüklenen haber `articles`/`article_versions` tablolarında görünür. `data/media-private/` altından bir dosya aynı yolla deneme projesinin `media-private` kovasına (secret key ile, Storage panelinden) yüklenir; `data/manifest.json` tüm dosyaların listesidir.
-5. İzinler denetlenir: deneme projesinde yetkisiz bir test üyesi (seed'deki `uye@example.test` gibi uydurma bir hesap) giriş yapınca haberleri ve özel dosyayı görmez; yazar yetkili bir test hesabı geri yüklenen haberi görür; oturumsuz istemci `articles`, `members`, `media_assets` tablolarında satır görmez; özel dosyanın imzasız adresi 400/403/404 döner.
-6. Deneme projesi ve çözülmüş dosyalar silinir; sonuç aşağıdaki "Prova kayıtları" tablosuna yazılır.
+3. Hesaplar yüklenir: `psql "<deneme projesinin bağlantı adresi>" -f data/auth.sql` (`auth.users`, `auth.identities` ve diğer `auth` verisi). `members` satırları bu hesaplara bağlıdır; bu adım `data.sql`'den önce gelir.
+4. Veri yüklenir: `psql "<deneme projesinin bağlantı adresi>" -f data/data.sql`.
+5. Depolama dosyaları yüklenir ve bir haber ile bir özel dosya denetlenir: geri yüklenen haber `articles`/`article_versions` tablolarında görünür. `data/media-private/` altından bir dosya aynı yolla deneme projesinin `media-private` kovasına (secret key ile, Storage panelinden) yüklenir; `data/manifest.json` tüm dosyaların listesidir.
+6. İzinler denetlenir: deneme projesinde yetkisiz bir test üyesi (seed'deki `uye@example.test` gibi uydurma bir hesap) giriş yapınca haberleri ve özel dosyayı görmez; yazar yetkili bir test hesabı geri yüklenen haberi görür; oturumsuz istemci `articles`, `members`, `media_assets` tablolarında satır görmez; özel dosyanın imzasız adresi 400/403/404 döner.
+7. Deneme projesi ve çözülmüş dosyalar silinir; sonuç aşağıdaki "Prova kayıtları" tablosuna yazılır.
 
 ## Acil kaldırma
 

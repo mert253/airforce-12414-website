@@ -38,12 +38,14 @@ function check(result, what) {
 const finish = async (admin, releaseId, status, error = null) =>
   check(await admin.rpc('finish_release', { p_release: releaseId, p_status: status, p_error: error }), 'finish_release');
 
-// POST to the generic build hook, no body. Never logs or returns the URL: any failure is
+const TIMEOUT_MS = 10_000;
+
+// POST to the generic build hook, no body, at most 10 s. Never logs or returns the URL: any failure (a timeout too) is
 // reduced to false.
 async function triggerBuild(hookUrl, fetchImpl) {
   if (!hookUrl) return false;
   try {
-    const response = await fetchImpl(hookUrl, { method: 'POST', cache: 'no-store' });
+    const response = await fetchImpl(hookUrl, { method: 'POST', cache: 'no-store', signal: AbortSignal.timeout(TIMEOUT_MS) });
     await response.body?.cancel?.();
     return response.ok;
   } catch {

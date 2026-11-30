@@ -32,11 +32,12 @@ function parse(body) {
   return { token: token.trim(), email: email.trim().toLowerCase(), password };
 }
 
-export async function POST(request, env) {
+// `deps.admin` replaces the secret-key client in unit tests.
+export async function POST(request, env, deps = {}) {
   const { token, email, password } = parse(await readJson(request));
   if (!INVITE_TOKEN_PATTERN.test(token)) throw fail('invite_not_found');
   const hash = await hashInviteToken(token);
-  const admin = adminClient(env);
+  const admin = deps.admin || adminClient(env);
 
   const { data: invite, error } = await admin.from('invitations')
     .select('id, email, expires_at, used_at, revoked_at').eq('token_hash', hash).maybeSingle();
@@ -53,7 +54,14 @@ export async function POST(request, env) {
     : await admin.auth.admin.createUser({ email, password, email_confirm: true });
   if (authResult.error) {
     if (authResult.error.code === 'weak_password') throw tooShort();
-    throw new Error(`auth: ${authResult.error.code || authResult.error.status} ${authResult.error.message}`);
+    // Two first accepts at the same moment: the other one created the account. Continue with it;
+    // accept_invitation then answers invite_used to whichever request comes second.
+    if (!userId && authResult.error.code === 'email_exists') {
+      const again = await admin.rpc('find_auth_user_id', { p_email: email });
+      failOn(again.error);
+      userId = again.data;
+    }
+    if (!userId) throw new Error(`auth: ${authResult.error.code || authResult.error.status} ${authResult.error.message}`);
   }
   userId ||= authResult.data.user.id;
 

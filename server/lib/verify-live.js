@@ -25,9 +25,12 @@ const escapeRegExp = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const hasMarker = (html, versionId) =>
   new RegExp(`<meta\\s+name="af-content-version"\\s+content="${escapeRegExp(versionId)}"\\s*/?>`).test(html);
 
+// Each request to the live site gives up after 10 s; a timeout counts like a network error.
+const TIMEOUT_MS = 10_000;
+
 async function liveReleaseId(siteUrl, releaseId, fetchImpl) {
   try {
-    const response = await fetchImpl(`${siteUrl}/release.json?r=${releaseId}`, { cache: 'no-store' });
+    const response = await fetchImpl(`${siteUrl}/release.json?r=${releaseId}`, { cache: 'no-store', signal: AbortSignal.timeout(TIMEOUT_MS) });
     if (!response.ok) return null;
     const body = await response.json();
     return Number.isInteger(body?.releaseId) ? body.releaseId : null;
@@ -50,17 +53,19 @@ export async function verifyRelease({ siteUrl, releaseId, checks, fetchImpl = fe
   const problems = [];
   for (const check of checks) {
     let response;
+    let html = '';
     try {
-      response = await fetchImpl(`${base}${check.path}?r=${releaseId}`, { cache: 'no-store' });
+      response = await fetchImpl(`${base}${check.path}?r=${releaseId}`, { cache: 'no-store', signal: AbortSignal.timeout(TIMEOUT_MS) });
+      // The timeout also covers reading the body.
+      if (check.expect !== 'absent' && response.status === 200) html = await response.text();
+      else await response.body?.cancel?.();
     } catch {
       return { state: 'pending', problems: [] };
     }
     if (check.expect === 'absent') {
       if (response.status !== 404) problems.push(check.path);
-      await response.body?.cancel?.();
-    } else {
-      const html = response.status === 200 ? await response.text() : '';
-      if (response.status !== 200 || !hasMarker(html, check.versionId)) problems.push(check.path);
+    } else if (response.status !== 200 || !hasMarker(html, check.versionId)) {
+      problems.push(check.path);
     }
   }
   return problems.length ? { state: 'failed', problems } : { state: 'live', problems: [] };

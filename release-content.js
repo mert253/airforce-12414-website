@@ -80,14 +80,20 @@ export function toNewsRecords(snapshot) {
   }));
 }
 
-export function loadReleasedNews({ file = '.release/news.json', configNews = siteConfig.news } = {}) {
+// News have one source, the panel: hand-written site-config.js news are always refused. A production
+// build (RELEASE_REQUIRED=1 or VERCEL_ENV=production) must find the release file, so a bare
+// `vite build` without scripts/fetch-release.mjs cannot ship a site without news.
+export function loadReleasedNews({ file = '.release/news.json', configNews = siteConfig.news, env = process.env } = {}) {
+  if (Array.isArray(configNews) && configNews.length > 0) throw new Error(CONFIG_NEWS_ERROR);
   const path = isAbsolute(file) ? file : resolve(import.meta.dirname, file);
-  if (!existsSync(path)) return { releaseId: 0, news: [] };
+  if (!existsSync(path)) {
+    if (env.RELEASE_REQUIRED === '1' || env.VERCEL_ENV === 'production') {
+      throw new Error(`${path} yok: üretim derlemesi önce scripts/fetch-release.mjs çalıştırmalı (npm run build).`);
+    }
+    return { releaseId: 0, news: [] };
+  }
   const snapshot = JSON.parse(readFileSync(path, 'utf8'));
   const problems = validateSnapshot(snapshot);
   if (problems.length) throw new Error(`${path} geçersiz:\n${problems.join('\n')}`);
-  const hasConfigNews = Array.isArray(configNews) && configNews.length > 0;
-  if (!snapshot.articles.length) return { releaseId: snapshot.releaseId, news: hasConfigNews ? configNews : [] };
-  if (hasConfigNews) throw new Error(CONFIG_NEWS_ERROR);
   return { releaseId: snapshot.releaseId, news: toNewsRecords(snapshot) };
 }

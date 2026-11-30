@@ -323,3 +323,17 @@ test('describeError turns stored codes into the Turkish messages the panel shows
   assert.ok(describeError('tr_required').message);
   assert.deepEqual(describeError('something_new'), { error: 'something_new', message: 'Yayın tamamlanamadı.' });
 });
+
+test('advanceQueue: the deploy hook request carries a timeout; a timeout fails like a network error', async () => {
+  const seen = [];
+  const fetchImpl = async (url, init) => {
+    seen.push(init.signal);
+    throw new DOMException('The operation was aborted due to timeout', 'TimeoutError');
+  };
+  const admin = fakeAdmin({ rpc: { start_next_release: newRelease(9) } });
+  const result = await advanceQueue(admin, env, { fetchImpl, ensureCovers: noop });
+  assert.ok(seen[0] instanceof AbortSignal, 'the hook fetch has an abort signal');
+  assert.equal(seen[0].aborted, false, 'the signal is a timer, not already aborted');
+  assert.deepEqual(result, { releaseId: 9, status: 'failed' });
+  assert.deepEqual(admin.rpcCalls('finish_release'), [{ p_release: 9, p_status: 'failed', p_error: 'deploy_hook_failed' }]);
+});

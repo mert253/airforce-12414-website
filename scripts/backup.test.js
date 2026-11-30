@@ -27,11 +27,13 @@ test('missing tools are found with an injected which', async () => {
   assert.deepEqual(await missingTools(['age'], async () => { throw new Error('boom'); }), ['age']);
 });
 
-test('dump commands: schema of public and app, then data only, into the work directory', () => {
+test('dump commands: schema of public and app, data only, and the auth data, into the work directory', () => {
   const commands = dumpCommands({ dbUrl: 'postgresql://u:p@h:5432/postgres', dir: 'work/data' });
   assert.deepEqual(commands, [
     { command: 'supabase', args: ['db', 'dump', '--db-url', 'postgresql://u:p@h:5432/postgres', '--schema', 'public,app', '-f', 'work/data/schema.sql'] },
     { command: 'supabase', args: ['db', 'dump', '--db-url', 'postgresql://u:p@h:5432/postgres', '--data-only', '-f', 'work/data/data.sql'] },
+    // Members reference auth.users: without auth.users and auth.identities data.sql cannot be restored.
+    { command: 'supabase', args: ['db', 'dump', '--db-url', 'postgresql://u:p@h:5432/postgres', '--data-only', '--schema', 'auth', '-f', 'work/data/auth.sql'] },
   ]);
 });
 

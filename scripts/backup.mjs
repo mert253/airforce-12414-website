@@ -1,5 +1,7 @@
-// Encrypted backup of the panel: database dump (schema + data) and every object in the private
-// media bucket, packed into one tar and encrypted with age for the mentor's public key.
+// Encrypted backup of the panel: database dump (schema + data, plus the auth schema's data so the
+// accounts members point at can be restored) and every object in the private media bucket, packed
+// into one tar and encrypted with age for the mentor's public key. auth.sql holds password hashes:
+// the age private key is as sensitive as the database itself.
 //
 //   npm run backup   →   .backup/af12414-<YYYY-MM-DD>.tar.age
 //
@@ -51,6 +53,8 @@ export function dumpCommands({ dbUrl, dir }) {
   return [
     { command: 'supabase', args: [...base, '--schema', 'public,app', '-f', `${dir}/schema.sql`] },
     { command: 'supabase', args: [...base, '--data-only', '-f', `${dir}/data.sql`] },
+    // auth.users and auth.identities (with password hashes): public.members references them.
+    { command: 'supabase', args: [...base, '--data-only', '--schema', 'auth', '-f', `${dir}/auth.sql`] },
   ];
 }
 

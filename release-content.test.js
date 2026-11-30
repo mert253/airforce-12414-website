@@ -101,7 +101,18 @@ test('loadReleasedNews refuses when site-config news is also filled', (t) => {
   writeFileSync(file, JSON.stringify(sample()));
   const configNews = [{ status: 'published', slug: 'elle-yazi', title: 'Elle yazılmış' }];
   assert.throws(() => loadReleasedNews({ file, configNews }), { message: 'Haberler panelden yönetiliyor; site-config.js news dizisini boşaltın.' });
-  // An empty release does not conflict: hand-written records stay as they are.
+  // News have a single source: hand-written records are refused even with an empty or missing release.
   writeFileSync(file, JSON.stringify({ releaseId: 0, articles: [] }));
-  assert.deepEqual(loadReleasedNews({ file, configNews }), { releaseId: 0, news: configNews });
+  assert.throws(() => loadReleasedNews({ file, configNews }), { message: 'Haberler panelden yönetiliyor; site-config.js news dizisini boşaltın.' });
+  assert.throws(() => loadReleasedNews({ file: join(dir, 'missing.json'), configNews }), { message: 'Haberler panelden yönetiliyor; site-config.js news dizisini boşaltın.' });
+});
+
+test('loadReleasedNews requires the release file in a production build', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'release-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const missing = join(dir, 'missing.json');
+  assert.throws(() => loadReleasedNews({ file: missing, configNews: [], env: { RELEASE_REQUIRED: '1' } }), /news\.json|fetch-release/);
+  assert.throws(() => loadReleasedNews({ file: missing, configNews: [], env: { VERCEL_ENV: 'production' } }), /news\.json|fetch-release/);
+  assert.deepEqual(loadReleasedNews({ file: missing, configNews: [], env: { VERCEL_ENV: 'preview' } }), { releaseId: 0, news: [] });
+  assert.deepEqual(loadReleasedNews({ file: missing, configNews: [], env: {} }), { releaseId: 0, news: [] });
 });

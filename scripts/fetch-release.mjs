@@ -7,7 +7,9 @@
 //
 // A production build (RELEASE_REQUIRED=1, or VERCEL_ENV=production) must read the real release:
 // missing variables or a fixture fail it. Any network, HTTP, validation or cover error fails every
-// build, so the site is never rebuilt with a partial or stale set of news.
+// build, so the site is never rebuilt with a partial or stale set of news. The one exception is a
+// cover answering HTTP 404: its consent was withdrawn and the public copy removed, so the cover is
+// dropped from the versions that use it (with a warning) and the article is built without it.
 // RELEASE_ROOT (tests) moves the output directories; the default is the repository.
 import { copyFileSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
@@ -46,12 +48,22 @@ function writeRelease(snapshot) {
   renameSync(temporary, join(releaseDir, 'news.json'));
 }
 
-async function request(url, init, what) {
+async function request(url, init, what, { allowMissing = false } = {}) {
   let response;
   try { response = await fetch(url, { ...init, signal: AbortSignal.timeout(TIMEOUT) }); }
   catch (error) { fail(`${what} okunamadı (${url}): ${error.cause?.code || error.message}`); }
+  if (allowMissing && response.status === 404) return null;
   if (!response.ok) fail(`${what} okunamadı (${url}): HTTP ${response.status}`);
   return response;
+}
+
+// Removes a cover whose public copy no longer exists from every version that uses it.
+function dropCover(snapshot, path) {
+  for (const article of snapshot.articles) {
+    for (const version of [article.tr, article.en]) {
+      if (version?.cover?.publicPath === path) version.cover = null;
+    }
+  }
 }
 
 async function fromFixture(name) {
@@ -74,7 +86,12 @@ async function fromSupabase(baseUrl, key) {
   checked(snapshot, 'yayın paketi');
   clearCovers();
   for (const path of coverPaths(snapshot)) {
-    const cover = await request(`${base}/storage/v1/object/public/media-public/${path}`, {}, `kapak ${path}`);
+    const cover = await request(`${base}/storage/v1/object/public/media-public/${path}`, {}, `kapak ${path}`, { allowMissing: true });
+    if (!cover) {
+      console.warn(`fetch-release: uyarı — kapak ${path} bulunamadı (HTTP 404, kaldırılmış); haber kapaksız derleniyor`);
+      dropCover(snapshot, path);
+      continue;
+    }
     const bytes = Buffer.from(await cover.arrayBuffer());
     if (!bytes.length) fail(`kapak ${path} boş`);
     writeFileSync(join(coverDir, basename(path)), bytes);

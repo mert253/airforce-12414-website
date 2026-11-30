@@ -147,3 +147,20 @@ test('releaseTimedOut falls back to created_at when the hook time was never reco
   assert.equal(releaseTimedOut(release, new Date('2026-12-01T10:10:00.000Z')), false);
   assert.equal(releaseTimedOut(release, new Date('2026-12-01T10:16:00.000Z')), true);
 });
+
+test('verifyRelease: every live-site request carries a timeout signal', async () => {
+  const { fetchImpl, calls } = fakeSite(5, { '/gunluk/x/': { body: page('v1') } });
+  await verifyRelease({ siteUrl: SITE, releaseId: 5, checks: [{ path: '/gunluk/x/', expect: 'version', versionId: 'v1' }], fetchImpl });
+  assert.equal(calls.length, 2);
+  for (const call of calls) assert.ok(call.init.signal instanceof AbortSignal, `${call.url} has an abort signal`);
+});
+
+test('verifyRelease: a timeout keeps the release pending, like a network error', async () => {
+  const timeout = () => new DOMException('The operation was aborted due to timeout', 'TimeoutError');
+  const onRelease = async () => { throw timeout(); };
+  assert.deepEqual(await verifyRelease({ siteUrl: SITE, releaseId: 5, checks: [], fetchImpl: onRelease }), { state: 'pending', problems: [] });
+  const { fetchImpl: site } = fakeSite(5, {});
+  const onPage = async (url, init) => { if (new URL(url).pathname === '/gunluk/x/') throw timeout(); return site(url, init); };
+  assert.deepEqual(await verifyRelease({ siteUrl: SITE, releaseId: 5, checks: [{ path: '/gunluk/x/', expect: 'version', versionId: 'v1' }], fetchImpl: onPage }),
+    { state: 'pending', problems: [] });
+});
