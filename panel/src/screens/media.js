@@ -25,9 +25,12 @@ const TONES = { team: 'off', review: 'warn', approved_external: 'ok' };
 
 const articleHref = (row) => `/panel/haberler/${encodeURIComponent(row.article_id)}/`;
 
+// A signed URL can expire while the page stays open: when the image fails to load, ask for a
+// new URL once, then show the failed state.
 function Preview({ asset }) {
   const [url, setUrl] = useState(null);
   const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     let alive = true;
     supabase.storage.from('media-private').createSignedUrl(asset.private_path, PREVIEW_SECONDS).then(({ data, error }) => {
@@ -36,10 +39,16 @@ function Preview({ asset }) {
       else setUrl(data.signedUrl);
     });
     return () => { alive = false; };
-  }, [asset.private_path]);
+  }, [asset.private_path, attempt]);
+  useEffect(() => { setAttempt(0); setFailed(false); setUrl(null); }, [asset.private_path]);
+  function imageFailed() {
+    if (attempt === 0) { setUrl(null); setAttempt(1); }
+    else setFailed(true);
+  }
   if (failed) return html`<p class="media-preview-missing">Önizleme açılamadı.</p>`;
   if (!url) return html`<p class="media-preview-missing" role="status">Önizleme yükleniyor…</p>`;
-  return html`<img class="media-preview" src=${url} width=${asset.width} height=${asset.height} alt="" loading="lazy" decoding="async" />`;
+  return html`<img class="media-preview" src=${url} width=${asset.width} height=${asset.height} alt="" loading="lazy" decoding="async"
+    onError=${imageFailed} />`;
 }
 
 function UsageList({ rows, titles }) {

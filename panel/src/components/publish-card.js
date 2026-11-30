@@ -11,14 +11,19 @@ import { formatIstanbul } from '../lib/format.js';
 import { ConfirmDialog } from './confirm-dialog.js';
 
 export const POLL_MS = 10_000;
+// Answers in a row without the followed request (deleted, or not visible any more) before giving up.
+export const LOST_AFTER = 3;
+export const LOST_MESSAGE = 'Durum alınamadı. Sayfayı yenileyin.';
 const CODES = { tr: 'TR', en: 'EN' };
 const LONG = { tr: 'Türkçe', en: 'İngilizce' };
 
 // Follows one request: asks for its state at once, then every POLL_MS while it is queued or
 // building. One timer at a time; stops on live/failed and when the screen goes away.
-// onSettled runs once when a request seen pending reaches live or failed.
+// onSettled runs once when a request seen pending reaches live or failed. After LOST_AFTER
+// answers in a row without the request's row, polling stops and `lost` is true.
 export function useTrackedRequest(latest, onSettled) {
   const [request, setRequest] = useState(latest || null);
+  const [lost, setLost] = useState(false);
   const settled = useRef(onSettled);
   settled.current = onSettled;
 
@@ -33,16 +38,25 @@ export function useTrackedRequest(latest, onSettled) {
     let stopped = false;
     let timer = null;
     let sawPending = PENDING_REQUEST.includes(request.status);
+    let missing = 0;
+    setLost(false);
     async function tick() {
       let next = null;
+      let answered = false;
       try {
         const body = await apiFetch(`/api/panel/publish-status?ids=${id}`);
+        answered = true;
         next = body?.requests?.find((row) => row.id === id) || null;
       } catch {
         next = null; // offline or a server error: ask again at the next tick
       }
       if (stopped) return;
+      if (answered && !next) {
+        missing += 1;
+        if (missing >= LOST_AFTER) { setLost(true); return; }
+      }
       if (next) {
+        missing = 0;
         setRequest((current) => (current && current.id === id ? { ...current, ...next } : current));
         if (!PENDING_REQUEST.includes(next.status)) {
           if (sawPending) settled.current?.();
@@ -56,11 +70,11 @@ export function useTrackedRequest(latest, onSettled) {
     return () => { stopped = true; clearTimeout(timer); };
   }, [id]);
 
-  return [request, setRequest];
+  return [request, setRequest, lost];
 }
 
 export function PublishCard({ article, lang, versions, live, latestRequest, onSettled }) {
-  const [request, setRequest] = useTrackedRequest(latestRequest, onSettled);
+  const [request, setRequest, lost] = useTrackedRequest(latestRequest, onSettled);
   const [dialog, setDialog] = useState(null); // { kind, key }
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
@@ -105,6 +119,7 @@ export function PublishCard({ article, lang, versions, live, latestRequest, onSe
       ${publish?.hint && html`<p class="field-hint" id=${hintId}>${publish.hint}</p>`}
       ${controls.message && html`<p class="form-message is-error" role="alert">${controls.message}</p>`}
       ${controls.note && html`<p class="form-message is-success" role="status">${controls.note}</p>`}
+      ${lost && html`<p class="form-message is-error" role="alert">${LOST_MESSAGE}</p>`}
       ${withdraw && html`
         <button type="button" class="button button-secondary news-publish-action" disabled=${withdraw.disabled}
           onClick=${() => open('withdraw')}>${withdraw.label}</button>

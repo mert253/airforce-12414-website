@@ -4,7 +4,7 @@
 // While a request is queued or building the screen asks again every 10 s; that status call
 // is also what moves the publish queue.
 import { html } from 'htm/preact';
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { supabase } from '../lib/supabase.js';
 import { apiFetch } from '../lib/api.js';
 import { PENDING_REQUEST, REQUEST_TONES, deskQueues, requestKindLabel } from '../lib/article-state.js';
@@ -103,19 +103,26 @@ export function NewsDeskScreen() {
   const [desk, setDesk] = useState(null);
   const [loadError, setLoadError] = useState(null);
   const [round, setRound] = useState(0);
+  const [stale, setStale] = useState(false);
+  const loaded = useRef(false);
 
+  // The first load failing is an error; a failed polling round keeps the last data, shows a
+  // non-blocking warning and tries again at the next round.
   useEffect(() => {
     let stopped = false;
     let timer = null;
+    const again = () => { timer = setTimeout(() => setRound((value) => value + 1), POLL_MS); };
     loadDesk().then((next) => {
       if (stopped) return;
+      loaded.current = true;
       setDesk(next);
       setLoadError(null);
-      if (next.queues.recent.some((row) => PENDING_REQUEST.includes(row.status))) {
-        timer = setTimeout(() => setRound((value) => value + 1), POLL_MS);
-      }
+      setStale(false);
+      if (next.queues.recent.some((row) => PENDING_REQUEST.includes(row.status))) again();
     }).catch(() => {
-      if (!stopped) setLoadError('Yayın masası okunamadı. Sayfayı yenileyip tekrar deneyin.');
+      if (stopped) return;
+      if (loaded.current) { setStale(true); again(); }
+      else setLoadError('Yayın masası okunamadı. Sayfayı yenileyip tekrar deneyin.');
     });
     return () => { stopped = true; clearTimeout(timer); };
   }, [round]);
@@ -133,6 +140,7 @@ export function NewsDeskScreen() {
   const editor = (articleId) => `/panel/haberler/${articleId}/`;
   return html`
     ${heading}
+    ${stale && html`<p class="form-message is-error" role="status">Güncellenemedi; yeniden denenecek.</p>`}
     <${Queue} id="desk-review" title="İnceleme bekliyor" empty="İnceleme bekleyen sürüm yok." rows=${queues.review}
       renderRow=${(row) => html`
         <li class="row desk-row" key=${row.versionId}>

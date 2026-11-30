@@ -104,6 +104,7 @@ export function previewItem(article, version, cover) {
 const ERRORS = {
   missing_fields: 'Eksik alanları doldurun.',
   review_note_required: 'Düzeltme isterken bir not yazın.',
+  review_note_locked: 'Düzeltme notu değiştirilemez.',
   cover_not_approved: COVER_NOT_APPROVED,
   invalid_transition: 'Bu sürümün durumu değişmiş. Sayfayı yenileyin.',
   version_immutable: 'Bu sürüm artık düzenlenemez.',
@@ -113,7 +114,7 @@ const ERRORS = {
 export const SLUG_TAKEN = 'Bu adres başka bir haberde kullanılıyor.';
 
 export function newsErrorMessage(error) {
-  if (error?.code === '23505') return SLUG_TAKEN;
+  if (error?.code === '23505' && /articles_slug_key/.test(`${error.message || ''} ${error.details || ''}`)) return SLUG_TAKEN;
   if (error?.code === 'P0001' && ERRORS[error.message]) return ERRORS[error.message];
   if (error?.code === '42501') return 'Bu işlem için yetkiniz yok.';
   return 'İşlem tamamlanamadı. Biraz sonra tekrar deneyin.';

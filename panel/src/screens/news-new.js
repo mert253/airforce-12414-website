@@ -40,8 +40,9 @@ export function NewArticleScreen({ profile }) {
       .insert({ slug, category: template.category, created_by: profile.id }).select('id').single();
     if (created.error) {
       setBusy(false);
-      if (created.error.code === '23505') setErrors({ slug: SLUG_TAKEN });
-      else setError(newsErrorMessage(created.error));
+      const message = newsErrorMessage(created.error);
+      if (message === SLUG_TAKEN) setErrors({ slug: SLUG_TAKEN });
+      else setError(message);
       return;
     }
     const draft = await supabase.from('article_versions')

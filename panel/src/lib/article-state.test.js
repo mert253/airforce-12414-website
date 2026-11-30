@@ -73,8 +73,14 @@ test('previewItem has the shape of a siteConfig.news record', () => {
 });
 
 test('newsErrorMessage maps database errors to Turkish messages', () => {
-  assert.equal(newsErrorMessage({ code: '23505' }), 'Bu adres başka bir haberde kullanılıyor.');
+  assert.equal(newsErrorMessage({ code: '23505', message: 'duplicate key value violates unique constraint "articles_slug_key"',
+    details: 'Key (slug)=(deneme) already exists.' }), 'Bu adres başka bir haberde kullanılıyor.');
+  // Another unique constraint (e.g. a second open version) is not a taken slug.
+  assert.match(newsErrorMessage({ code: '23505', message: 'duplicate key value violates unique constraint "article_versions_one_open_idx"' }),
+    /tamamlanamadı/);
+  assert.match(newsErrorMessage({ code: '23505' }), /tamamlanamadı/);
   assert.equal(newsErrorMessage({ code: 'P0001', message: 'review_note_required' }), 'Düzeltme isterken bir not yazın.');
+  assert.equal(newsErrorMessage({ code: 'P0001', message: 'review_note_locked' }), 'Düzeltme notu değiştirilemez.');
   assert.match(newsErrorMessage({ code: 'XX' }), /tamamlanamadı/);
 });
 

@@ -6,6 +6,7 @@ import { apiFetch } from '../lib/api.js';
 import { formatIstanbul } from '../lib/format.js';
 import { Field, FormMessage } from '../components/field.js';
 import { StatusPill } from '../components/status-pill.js';
+import { ConfirmDialog } from '../components/confirm-dialog.js';
 
 export const GRANT_LABELS = {
   author: 'Yazar',
@@ -192,8 +193,16 @@ function MemberRow({ member, subteams, selfId, onSaved, onResetLink }) {
   const [draft, setDraft] = useState({ grants: member.grants, subteams: member.subteams });
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [confirmSelf, setConfirmSelf] = useState(false);
   const nameId = `member-${member.id}`;
   const active = member.status === 'active';
+  const self = member.id === selfId;
+
+  // Closing one's own account locks the admin out of the panel: ask first.
+  function toggleStatus() {
+    if (active && self) setConfirmSelf(true);
+    else patch({ status: active ? 'inactive' : 'active' });
+  }
 
   async function patch(body) {
     setBusy(true);
@@ -217,7 +226,7 @@ function MemberRow({ member, subteams, selfId, onSaved, onResetLink }) {
   return html`
     <li class="row">
       <div class="row-main">
-        <p class="row-title" id=${nameId}>${member.displayName}${member.id === selfId ? ' (siz)' : ''}</p>
+        <p class="row-title" id=${nameId}>${member.displayName}${self ? ' (siz)' : ''}</p>
         <p class="row-meta">${member.email}</p>
         <p class="row-meta">
           <${StatusPill} tone=${active ? 'ok' : 'off'}>${active ? 'Etkin' : 'Etkin değil'}<//>
@@ -242,12 +251,17 @@ function MemberRow({ member, subteams, selfId, onSaved, onResetLink }) {
           <div class="row-actions">
             <button type="button" class="button button-secondary" aria-describedby=${nameId} onClick=${startEdit}>Düzenle</button>
             <button type="button" class="button button-secondary" aria-describedby=${nameId} disabled=${busy}
-              onClick=${() => patch({ status: active ? 'inactive' : 'active' })}>${active ? 'Kapat' : 'Aç'}</button>
+              onClick=${toggleStatus}>${active ? 'Kapat' : 'Aç'}</button>
             <button type="button" class="button button-secondary" aria-describedby=${nameId}
               onClick=${() => onResetLink(member)}>Şifre yenileme bağlantısı</button>
           </div>
         `}
       <${FormMessage} error=${error} />
+      <${ConfirmDialog} open=${confirmSelf} title="Kendi hesabınızı kapatın" confirmLabel="Kapat" destructive
+        busy=${busy} onClose=${() => setConfirmSelf(false)}
+        onConfirm=${() => { setConfirmSelf(false); patch({ status: 'inactive' }); }}>
+        <p>Kendi hesabınızı kapatırsanız panele giremezsiniz. Devam edilsin mi?</p>
+      <//>
     </li>
   `;
 }
