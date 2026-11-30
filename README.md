@@ -47,8 +47,12 @@ Takım paneli `/panel/` adresindedir; API'si `/api/panel/` altında çalışır.
 | `DEPLOY_HOOK_URL` | Yalnız API | **Evet** |
 | `PUBLIC_SITE_URL` | API doğrulaması | Hayır |
 | `RELEASE_REQUIRED` | Derleme (`scripts/fetch-release.mjs`); üretimde `1` | Hayır |
+| `SUPABASE_DB_URL` | Yalnız yedek betiği (`npm run backup`), yönetici makinesi | **Evet** |
+| `BACKUP_AGE_RECIPIENT` | Yalnız yedek betiği; mentorun `age` açık anahtarı | Hayır |
 
 `SUPABASE_SECRET_KEY` ve `DEPLOY_HOOK_URL` asla commit edilmez, tarayıcıya gitmez. `PUBLIC_SITE_URL` yerelde `http://127.0.0.1:4173`, canlıda `https://team12414.com` olur. `RELEASE_REQUIRED=1` üretim derlemesinde verilir: yayın paketi okunamazsa derleme durur. Barındırmanın sağlaması gerekenler: [docs/panel/barindirma.md](docs/panel/barindirma.md).
+
+`SUPABASE_DB_URL` ve `BACKUP_AGE_RECIPIENT` yalnız yedeği alan yöneticinin makinesinde durur; barındırmaya girmez. `npm run backup` ayrıca `SUPABASE_URL` ile `SUPABASE_SECRET_KEY` ister ve `.backup/af12414-<tarih>.tar.age` dosyasını yazar (`.backup/` git'e girmez). Yedek, geri yükleme, acil kaldırma ve hesap devri: [docs/panel/isletim.md](docs/panel/isletim.md).
 
 ### Kararlar
 

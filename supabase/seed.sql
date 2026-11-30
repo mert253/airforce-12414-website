@@ -63,3 +63,14 @@ insert into public.article_versions (id, article_id, lang, status, title, summar
    'Deneme onaylı haber', 'Yerel geliştirme için uydurma, onaylanmış bir haber.',
    array['Bu metin yalnız yerel denemeler içindir.', 'Gerçek bir etkinliği anlatmaz.'],
    '2026-12-01', '00000000-0000-4000-8000-000000000002', '00000000-0000-4000-8000-000000000003', now());
+
+-- Privacy check (e2e/privacy.spec.js): a draft whose title carries a marker that must never reach
+-- the static build. It stays a draft; no test publishes it.
+insert into public.articles (id, slug, category, created_by) values
+  ('00000000-0000-4000-8000-0000000000a3', 'deneme-gizli-taslak', 'Takımdan', '00000000-0000-4000-8000-000000000002');
+
+insert into public.article_versions (id, article_id, lang, status, title, summary, paragraphs, publish_date,
+                                     author_id, reviewed_by, reviewed_at) values
+  ('00000000-0000-4000-8000-0000000000b3', '00000000-0000-4000-8000-0000000000a3', 'tr', 'draft',
+   'Deneme gizli taslak DRAFT_MARKER_DO_NOT_SHIP', 'Yayına çıkmaması gereken uydurma bir taslak.',
+   array['Bu metin yalnız gizlilik testi içindir.'], null, '00000000-0000-4000-8000-000000000002', null, null);
