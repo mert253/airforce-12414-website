@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { missingFields, statusLabel, languageState, needsTranslation, approveBlockers, previewItem, newsErrorMessage, buildNewsRows, filterNewsRows, isBlank } from './article-state.js';
+import {
+  missingFields, statusLabel, languageState, needsTranslation, approveBlockers, previewItem, newsErrorMessage, buildNewsRows,
+  filterNewsRows, isBlank, publishButtonState, withdrawConfirmText, publishControls, requestStatusLabel, pendingReviewCount,
+  deskQueues,
+} from './article-state.js';
 
 test('missingFields lists required fields and cover_alt only with a cover', () => {
   assert.deepEqual(missingFields({ title: '', summary: '', paragraphs: [' '], publish_date: null }), ['title', 'summary', 'paragraphs', 'publish_date']);
@@ -119,4 +123,113 @@ test('isBlank uses exactly the whitespace set of String.prototype.trim()', () =>
     const char = String.fromCharCode(code);
     assert.equal(isBlank(char), char.trim() === '', `U+${code.toString(16).padStart(4, '0')}`);
   }
+});
+
+test('publishButtonState: the four request states, verbatim', () => {
+  assert.deepEqual(publishButtonState(null), { label: 'Yayımla', disabled: false });
+  assert.deepEqual(publishButtonState({ status: 'queued', error: null, liveUrl: null }), { label: 'Yayımlanıyor…', disabled: true });
+  assert.deepEqual(publishButtonState({ status: 'building', error: null, liveUrl: null }), { label: 'Yayımlanıyor…', disabled: true });
+  assert.deepEqual(publishButtonState({ status: 'live', error: null, liveUrl: 'https://team12414.com/gunluk/deneme/' }),
+    { label: 'Yayında · Haberi aç', disabled: false, href: 'https://team12414.com/gunluk/deneme/' });
+  assert.deepEqual(publishButtonState({ status: 'failed', error: 'deploy_hook_failed', liveUrl: null }),
+    { label: 'Yayınlanamadı · Tekrar dene', disabled: false });
+});
+
+test('withdrawConfirmText: TR takes both pages down, EN only the English one', () => {
+  assert.equal(withdrawConfirmText('tr'), 'Türkçe ve İngilizce sayfa birlikte kalkar.');
+  assert.equal(withdrawConfirmText('en'), 'Yalnız İngilizce sayfa kalkar.');
+});
+
+const approvedVersion = (id, number, lang = 'tr') => ({ id, lang, number, status: 'approved' });
+
+test('publishControls: an approved version can be published; EN waits for TR', () => {
+  const tr = [approvedVersion('t1', 1)];
+  assert.deepEqual(publishControls({ lang: 'tr', versions: tr, live: {}, request: null }).publish, { label: 'Yayımla', disabled: false });
+  const en = publishControls({ lang: 'en', versions: [approvedVersion('e1', 1, 'en')], live: {}, request: null });
+  assert.deepEqual(en.publish, { label: 'Yayımla', disabled: true, hint: 'Önce Türkçe sürüm yayımlanmalı.' });
+  assert.equal(publishControls({ lang: 'en', versions: [approvedVersion('e1', 1, 'en')], live: { tr: 't1' }, request: null }).publish.disabled, false);
+  assert.equal(publishControls({ lang: 'tr', versions: [{ id: 'd', number: 1, status: 'draft' }], live: {}, request: null }).publish, null);
+});
+
+test('publishControls follows the request of the newest approved version', () => {
+  const tr = [approvedVersion('t2', 2), approvedVersion('t1', 1)];
+  const request = (status, extra = {}) => ({ id: 7, kind: 'publish', lang: 'tr', version_id: 't2', status, ...extra });
+  assert.equal(publishControls({ lang: 'tr', versions: tr, live: { tr: 't2' }, request: request('building') }).publish.label, 'Yayımlanıyor…');
+  const live = publishControls({ lang: 'tr', versions: tr, live: { tr: 't2' }, request: request('live', { liveUrl: 'http://x/gunluk/a/' }) });
+  assert.deepEqual(live.publish, { label: 'Yayında · Haberi aç', disabled: false, href: 'http://x/gunluk/a/' });
+  assert.deepEqual(live.withdraw, { label: 'Yayından kaldır', disabled: false });
+  const failed = publishControls({ lang: 'tr', versions: tr, live: { tr: 't1' }, request: request('failed', { message: 'Derleme başlatılamadı.' }) });
+  assert.equal(failed.publish.label, 'Yayınlanamadı · Tekrar dene');
+  assert.equal(failed.message, 'Derleme başlatılamadı.');
+  // A request for an older version does not describe the newest approved one.
+  const older = publishControls({ lang: 'tr', versions: tr, live: { tr: 't1' }, request: { ...request('live'), version_id: 't1' } });
+  assert.deepEqual(older.publish, { label: 'Yayımla', disabled: false });
+  // Withdrawn since: publishable again.
+  assert.deepEqual(publishControls({ lang: 'tr', versions: tr, live: {}, request: request('live') }).publish, { label: 'Yayımla', disabled: false });
+  // Live without a known request (e.g. seed data): nothing to publish.
+  assert.equal(publishControls({ lang: 'tr', versions: tr, live: { tr: 't2' }, request: null }).publish, null);
+});
+
+test('publishControls: a withdraw in flight blocks both buttons, then reports the result', () => {
+  const tr = [approvedVersion('t1', 1)];
+  const withdraw = (status, extra = {}) => ({ id: 9, kind: 'withdraw', lang: 'tr', version_id: null, status, ...extra });
+  const pending = publishControls({ lang: 'tr', versions: tr, live: {}, request: withdraw('building') });
+  assert.deepEqual(pending.publish, { label: 'Yayımla', disabled: true });
+  assert.deepEqual(pending.withdraw, { label: 'Yayından kaldırılıyor…', disabled: true });
+  const done = publishControls({ lang: 'tr', versions: tr, live: {}, request: withdraw('live') });
+  assert.equal(done.withdraw, null);
+  assert.equal(done.note, 'Yayından kaldırıldı.');
+  const failed = publishControls({ lang: 'tr', versions: tr, live: { tr: 't1' }, request: withdraw('failed', { message: 'Derleme başlatılamadı.' }) });
+  assert.deepEqual(failed.withdraw, { label: 'Yayından kaldır', disabled: false });
+  assert.equal(failed.message, 'Derleme başlatılamadı.');
+  assert.equal(publishControls({ lang: 'tr', versions: tr, live: {}, request: null }).withdraw, null);
+});
+
+test('requestStatusLabel names each request state', () => {
+  assert.equal(requestStatusLabel('publish', 'queued'), 'Sırada');
+  assert.equal(requestStatusLabel('publish', 'building'), 'Derleniyor');
+  assert.equal(requestStatusLabel('publish', 'live'), 'Yayında');
+  assert.equal(requestStatusLabel('withdraw', 'live'), 'Kaldırıldı');
+  assert.equal(requestStatusLabel('withdraw', 'failed'), 'Başarısız');
+});
+
+test('pendingReviewCount counts articles with a version in review', () => {
+  assert.equal(pendingReviewCount([]), 0);
+  assert.equal(pendingReviewCount([
+    { article_id: 'a', status: 'in_review' }, { article_id: 'a', status: 'in_review' },
+    { article_id: 'b', status: 'in_review' }, { article_id: 'c', status: 'draft' },
+  ]), 2);
+});
+
+test('deskQueues: review queue, missing checks and recent requests', () => {
+  const articles = [{ id: 'a1', slug: 'bir' }, { id: 'a2', slug: 'iki' }, { id: 'a3', slug: 'uc' }];
+  const v = (id, articleId, lang, status, extra = {}) => ({
+    id, article_id: articleId, lang, number: 1, status, title: `${id} başlık`, author_id: 'u1',
+    updated_at: '2026-12-01T10:00:00Z', cover_asset_id: null, cover_alt: '', ...extra,
+  });
+  const versions = [
+    v('r1', 'a1', 'tr', 'in_review', { updated_at: '2026-12-02T10:00:00Z' }),
+    v('l2', 'a2', 'tr', 'approved', { cover_asset_id: 'm1', cover_alt: 'Alt' }),
+    v('l3', 'a3', 'tr', 'approved', { cover_asset_id: 'm2', cover_alt: ' ' }),
+    v('e3', 'a3', 'en', 'approved'),
+  ];
+  const live = [
+    { article_id: 'a2', lang: 'tr', version_id: 'l2' },
+    { article_id: 'a3', lang: 'tr', version_id: 'l3' },
+    { article_id: 'a3', lang: 'en', version_id: 'e3' },
+  ];
+  const covers = { m1: 'team', m2: 'approved_external' };
+  const requests = [
+    { id: 5, kind: 'withdraw', lang: 'en', status: 'building', article_id: 'a3', error: null, created_at: '2026-12-03T10:00:00Z' },
+    { id: 4, kind: 'publish', lang: 'tr', status: 'live', article_id: 'a2', error: null, created_at: '2026-12-02T10:00:00Z' },
+  ];
+  const queues = deskQueues({ articles, versions, live, covers, requests });
+
+  assert.deepEqual(queues.review.map((row) => [row.articleId, row.lang, row.title]), [['a1', 'tr', 'r1 başlık']]);
+  assert.deepEqual(queues.checks.map((row) => [row.articleId, row.problems]), [
+    ['a2', ['TR yayında, EN yok.', 'TR kapak fotoğrafı dış yayına onaylı değil.']],
+    ['a3', ['TR kapak alternatif metni eksik.']],
+  ]);
+  assert.deepEqual(queues.checks[0].live, { tr: true, en: false });
+  assert.deepEqual(queues.recent.map((row) => [row.id, row.title, row.statusLabel]), [[5, 'l3 başlık', 'Derleniyor'], [4, 'l2 başlık', 'Yayında']]);
 });

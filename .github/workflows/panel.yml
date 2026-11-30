@@ -143,7 +143,8 @@ jobs:
             echo "SUPABASE_SECRET_KEY=$secret"
             echo "VITE_SUPABASE_URL=$url"
             echo "VITE_SUPABASE_PUBLISHABLE_KEY=$publishable"
-            echo "PUBLIC_SITE_URL=http://127.0.0.1:4173"
+            echo "PUBLIC_SITE_URL=http://127.0.0.1:4174"
+            echo "DEPLOY_HOOK_URL=http://127.0.0.1:4175/"
           } >> "$GITHUB_ENV"
           rm -f status.env
 

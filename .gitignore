@@ -13,3 +13,4 @@ dist/
 /gunluk/*/
 /e2e/.results/
 supabase/.temp/
+/dist-live/

@@ -252,8 +252,12 @@ test('double tap with same idempotency key creates one request and one release',
   assert.equal(hook.calls, hooksBefore + 1, 'one deploy hook call');
   assert.deepEqual(hook.bodies.at(-1), { method: 'POST', body: '' }, 'the hook is a bare POST');
 
-  const { data: audit } = await service().from('audit_log').select('action, actor').eq('target_id', String(first.body.requestId));
-  assert.deepEqual(audit, [{ action: 'publish.request', actor: PUBLISHER_ID }]);
+  // The desk's version history reads audit rows by article (target_type 'article').
+  const { data: audit } = await service().from('audit_log').select('action, actor, details')
+    .eq('target_type', 'article').eq('target_id', a.id);
+  assert.deepEqual(audit, [{
+    action: 'publish.request', actor: PUBLISHER_ID, details: { requestId: first.body.requestId, lang: 'tr', versionId: v },
+  }]);
 
   const live = await status([first.body.requestId]);
   assert.equal(live.status, 200, live.text);
@@ -399,8 +403,13 @@ test('withdrawing TR takes both languages down; EN publish works once TR is live
   assert.equal(downLive.liveUrl, null, 'withdraw requests have no live URL');
   assert.equal(site.pages.has(`/gunluk/${a.slug}/`), false);
   assert.equal(site.pages.has(`/en/journal/${a.slug}/`), false);
-  const { data: audit } = await service().from('audit_log').select('action').eq('target_id', String(down.body.requestId));
-  assert.deepEqual(audit, [{ action: 'withdraw.request' }]);
+  const { data: audit } = await service().from('audit_log').select('action, details')
+    .eq('target_type', 'article').eq('target_id', a.id).order('id', { ascending: true });
+  assert.deepEqual(audit.map((row) => [row.action, row.details.lang, row.details.requestId]), [
+    ['publish.request', 'tr', first.body.requestId],
+    ['publish.request', 'en', english.body.requestId],
+    ['withdraw.request', 'tr', down.body.requestId],
+  ]);
 });
 
 test('approved JPEG cover is copied to media-public; withdrawn consent removes the copy', { skip }, async () => {
