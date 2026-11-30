@@ -12,6 +12,7 @@ import { InviteScreen } from './screens/invite.js';
 import { HomeScreen } from './screens/home.js';
 import { MoreScreen, SoonScreen } from './screens/more.js';
 import { MembersScreen } from './screens/members.js';
+import { MediaScreen } from './screens/media.js';
 
 const LOGIN = '/panel/giris/';
 // preact-iso strips trailing slashes from `path`; panel paths are written with one.
@@ -56,6 +57,7 @@ function Shell({ profile, here, onSignOut }) {
   const subteams = useSubteams(true);
   const subteamNames = Object.fromEntries(subteams.map((item) => [item.slug, item.name]));
   const isAdmin = profile.grants.includes('admin');
+  const canManageMedia = ['publisher', 'media', 'mentor', 'pm'].some((grant) => profile.grants.includes(grant));
   const main = useRef(null);
   const first = useRef(true);
 
@@ -81,7 +83,7 @@ function Shell({ profile, here, onSignOut }) {
           <${Route} path="/panel/diger" component=${MoreScreen} menu=${menu} onSignOut=${onSignOut} />
           <${Route} path="/panel/haberler" component=${SoonScreen} title="Haberler" />
           <${Route} path="/panel/yayin" component=${SoonScreen} title="Yayın masası" />
-          <${Route} path="/panel/medya" component=${SoonScreen} title="Medya" />
+          <${Route} path="/panel/medya" component=${canManageMedia ? MediaScreen : Forbidden} profile=${profile} />
           <${Route} path="/panel/uyeler" component=${isAdmin ? MembersScreen : Forbidden} profile=${profile} subteams=${subteams} />
           <${Route} default component=${NotFound} />
         <//>
