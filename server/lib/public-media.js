@@ -35,18 +35,28 @@ export async function ensurePublicCovers(admin, versionIds) {
     .select('id, private_path, mime, visibility, public_path')
     .in('id', assetIds).eq('visibility', 'approved_external').is('public_path', null), 'cover lookup');
 
+  // One cover that cannot be copied must not block the others or the queue: it keeps
+  // public_path null and start_next_release fails only its request (cover_not_public).
   for (const asset of assets) {
     if (!EXTENSIONS[asset.mime]) continue;
-    const download = await admin.storage.from('media-private').download(asset.private_path);
-    if (download.error || !download.data) throw new Error(`cover download failed: ${asset.id}`);
-    const bytes = new Uint8Array(await download.data.arrayBuffer());
-    const path = await publicCoverPath(asset.id, asset.mime, bytes);
-    // The name carries the content hash, so a repeated upload writes the same bytes.
-    check(await admin.storage.from('media-public').upload(path, bytes, {
-      contentType: asset.mime, upsert: true, cacheControl: '31536000',
-    }), 'cover upload');
-    check(await admin.rpc('set_media_public_path', { p_asset: asset.id, p_public_path: path }), 'set_media_public_path');
+    try {
+      await copyCover(admin, asset);
+    } catch (error) {
+      console.error('[public media] cover not copied', asset.id, error?.message ?? error);
+    }
   }
+}
+
+async function copyCover(admin, asset) {
+  const download = await admin.storage.from('media-private').download(asset.private_path);
+  if (download.error || !download.data) throw new Error(`cover download failed: ${asset.id}`);
+  const bytes = new Uint8Array(await download.data.arrayBuffer());
+  const path = await publicCoverPath(asset.id, asset.mime, bytes);
+  // The name carries the content hash, so a repeated upload writes the same bytes.
+  check(await admin.storage.from('media-public').upload(path, bytes, {
+    contentType: asset.mime, upsert: true, cacheControl: '31536000',
+  }), 'cover upload');
+  check(await admin.rpc('set_media_public_path', { p_asset: asset.id, p_public_path: path }), 'set_media_public_path');
 }
 
 // Removes public copies that nothing on the way to the site uses any more: covers of

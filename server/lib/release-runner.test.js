@@ -309,7 +309,7 @@ test('checkInFlight: withdraw requests are checked as absent pages', async () =>
   const admin = inFlightAdmin({ requests: [{ kind: 'withdraw', lang: 'tr', version_id: null, articles: { slug: 'x' } }] });
   const { calls, fetchImpl } = site(5, { '/en/journal/x/': page('v9') });
   await checkInFlight(admin, env, NOW, { fetchImpl, ensureCovers: noop, cleanup: noop });
-  assert.deepEqual(calls.slice(1).map((call) => new URL(call.url).pathname), ['/gunluk/x/', '/en/journal/x/']);
+  assert.deepEqual(calls.slice(1).filter((call) => !call.url.startsWith(HOOK)).map((call) => new URL(call.url).pathname), ['/gunluk/x/', '/en/journal/x/']);
   assert.deepEqual(admin.rpcCalls('finish_release'), [{ p_release: 5, p_status: 'failed', p_error: 'live_mismatch:/en/journal/x/' }]);
 });
 

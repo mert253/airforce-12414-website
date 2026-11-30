@@ -55,7 +55,12 @@ export async function advanceQueue(admin, env, { fetchImpl = fetch, ensureCovers
   const { deployHookUrl } = serverEnv(env);
   const queued = check(await admin.from('publish_requests').select('version_id')
     .eq('status', 'queued').eq('kind', 'publish'), 'queue lookup');
-  await ensureCovers(admin, [...new Set(queued.map((row) => row.version_id).filter(Boolean))]);
+  try {
+    await ensureCovers(admin, [...new Set(queued.map((row) => row.version_id).filter(Boolean))]);
+  } catch (error) {
+    // A cover that is not public fails only its own request inside start_next_release.
+    console.error('[release] covers not prepared', error?.message ?? error);
+  }
 
   const data = check(await admin.rpc('start_next_release'), 'start_next_release');
   // "No release" comes back as a row of nulls (a composite-returning function).
@@ -73,7 +78,7 @@ export async function advanceQueue(admin, env, { fetchImpl = fetch, ensureCovers
 export async function checkInFlight(admin, env, now = new Date(), {
   fetchImpl = fetch, ensureCovers = ensurePublicCovers, cleanup = cleanupPublicMedia,
 } = {}) {
-  const { publicSiteUrl } = serverEnv(env);
+  const { publicSiteUrl, deployHookUrl } = serverEnv(env);
   const options = { fetchImpl, ensureCovers };
   const release = check(await admin.from('releases').select('id, created_at, triggered_at, last_checked_at')
     .eq('status', 'building').order('id', { ascending: true }).limit(1).maybeSingle(), 'release lookup');
@@ -113,6 +118,15 @@ export async function checkInFlight(admin, env, now = new Date(), {
   }
   if (!error) return;
   // finish_release puts desired_live back to the last live release in the same transaction.
-  await finish(admin, release.id, 'failed', error);
+  // The site itself may already serve the failed release (or a late build may still land),
+  // so one restore build of the last live snapshot follows. Fire-and-forget: its failure is
+  // only logged and changes no request. If requests are queued, the release advanceQueue
+  // starts next builds on top of it; two hook calls in a row are harmless (each build reads
+  // get_build_release when it runs).
+  if (await finish(admin, release.id, 'failed', error)) {
+    if (!(await triggerBuild(deployHookUrl, fetchImpl))) {
+      console.error('[release] restore build after a failed release could not be triggered');
+    }
+  }
   await advanceQueue(admin, env, options);
 }
