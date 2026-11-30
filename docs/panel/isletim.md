@@ -1,8 +1,15 @@
 # Takım paneli — işletim
 
+## Yayın masası
+
+- `/panel/yayin/` yalnız yayın sorumlusuna açıktır: `İnceleme bekliyor` (incelemedeki sürümler), `Eksik kontroller` (TR yayında ama EN yok; kapak fotoğrafı dış yayına onaylı değil; kapak alternatif metni eksik) ve `Son yayınlar` (son 10 istek). Bekleyen istek varken ekran 10 saniyede bir yenilenir.
+- Haber editöründe her dilin `Yayın` kartı vardır. `Yayımla` ve `Yayından kaldır` bir onay penceresiyle sorulur; pencere açılınca bir istek anahtarı üretilir, pencerede tekrar basmak aynı isteği verir (çift dokunuş tek istek açar). `Tekrar dene` yeni bir anahtarla yeni istek açar.
+- İstek gönderilince panel `publish-status`'ü 10 saniyede bir sorar; `Yayında` ya da `Yayınlanamadı` gelince durur. Sayfa kapanıp açılırsa son istek `publish_requests`'ten okunur ve sorgu kaldığı yerden sürer.
+- Sürüm geçmişi her sürümün numarasını, durumunu, onaylayanı ve tarihini, ayrıca `audit_log`'daki yayın ve kaldırma isteklerini gösterir. Yayın sorumlusu `audit_log`'da yalnız `target_type = 'article'` satırlarını okur (göç `20261208000300_audit_publisher.sql`).
+
 ## Yayın kuyruğu
 
-- Aynı anda tek yayın paketi derlenir. Yayıncının her `Yayımla`/`Geri çek` isteği kuyruğa girer; bir paket derlenirken gelen istekler bir sonraki pakete kalır.
+- Aynı anda tek yayın paketi derlenir. Yayıncının her `Yayımla`/`Yayından kaldır` isteği kuyruğa girer; bir paket derlenirken gelen istekler bir sonraki pakete kalır.
 - Arka planda çalışan bir iş yoktur. Kuyruk yalnız panelin `/api/panel/publish` ve `/api/panel/publish-status` çağrılarıyla ilerler. Panel sekmesi kapanırsa paket bir sonraki panel sorgusuna kadar `building` durumunda kalır; canlı site bundan etkilenmez.
 - Bir paket derleme adresine (`DEPLOY_HOOK_URL`, gövdesiz `POST`) gönderilir. Canlı site `release.json` ve haber sayfalarındaki `af-content-version` işaretiyle doğrulanır; doğrulama en sık 10 saniyede bir yapılır.
 - Sonuçlar:

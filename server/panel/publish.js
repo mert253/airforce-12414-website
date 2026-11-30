@@ -95,9 +95,10 @@ export async function POST(request, env) {
       const audit = await admin.from('audit_log').insert({
         actor: actor.userId,
         action: `${input.kind}.request`,
-        target_type: 'publish_request',
-        target_id: String(data.id),
-        details: { articleId: input.articleId, lang: input.lang, versionId: input.versionId },
+        // By article, so the desk's version history (publisher, RLS) can read it.
+        target_type: 'article',
+        target_id: input.articleId,
+        details: { requestId: data.id, lang: input.lang, versionId: input.versionId },
       });
       if (audit.error) {
         // No unaudited request may go out.

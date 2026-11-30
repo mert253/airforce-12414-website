@@ -28,6 +28,7 @@
   --ok: #1f6b45;
   --ok-soft: #e7f4ec;
   --warn-soft: #fbf3e2;
+  --backdrop: rgb(8 24 44 / .6);
 
   --font-display: "Barlow Condensed", "Arial Narrow", sans-serif;
   --font-body: Inter, system-ui, sans-serif;
@@ -476,6 +477,31 @@ p { margin: 0; }
 .news-preview-bar .button[aria-pressed="true"] { border-color: var(--navy); background: var(--navy); color: var(--on-dark); }
 .news-preview-frame { max-width: 100%; overflow: auto; border: 1px solid var(--line); border-radius: var(--radius-control); background: var(--silver); }
 .news-preview-frame iframe { display: block; max-width: none; border: 0; background: var(--paper); }
+
+/* ---------- Publishing: editor card, confirm dialog, Yayın masası ---------- */
+.button-danger { background: var(--danger); border-color: var(--danger); color: var(--paper); }
+.button-danger:hover:not(:disabled) { background: var(--paper); color: var(--danger); }
+.news-publish { border-top: 4px solid var(--gold); }
+.news-publish-action { justify-self: start; }
+.news-history-title { margin: 0; color: var(--navy); font-size: var(--fs-h3); font-weight: 700; }
+.confirm-dialog {
+  width: min(calc(100% - var(--space-8)), 440px);
+  padding: var(--space-6);
+  border: 0;
+  border-top: 4px solid var(--gold);
+  border-radius: var(--radius-card);
+  background: var(--paper);
+  color: var(--ink);
+}
+.confirm-dialog[open] { display: grid; gap: var(--space-4); }
+.confirm-dialog::backdrop { background: var(--backdrop); }
+.confirm-dialog-body { overflow-wrap: anywhere; }
+.desk-row { gap: var(--space-2); }
+.desk-row-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+.desk-problems { display: grid; gap: var(--space-1); margin: 0; padding-left: var(--space-5); font-size: var(--fs-small); }
+.desk-live { display: flex; flex-wrap: wrap; gap: var(--space-4); }
+.home-review { border-left: 4px solid var(--gold); }
+.home-review-link { display: inline-flex; align-items: center; color: var(--navy); font-family: var(--font-display); font-size: var(--fs-h3); font-weight: 700; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: .01ms !important; }

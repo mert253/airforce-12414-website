@@ -155,8 +155,11 @@ export async function createInvite(page, { email, displayName, subteams = [], gr
 }
 
 // The invitee opens the link in their own browser, sets a password and lands on Bugün.
+// The link is built on PUBLIC_SITE_URL (one origin in production); here that is the separate
+// live-site server, so the link is opened on the panel server with the same path and token.
 export async function acceptInvite(page, link, { email, password = NEW_PASSWORD }) {
-  await page.goto(link);
+  const { pathname, search } = new URL(link);
+  await page.goto(`${pathname}${search}`);
   await expect(page.getByRole('heading', { level: 1, name: 'Daveti kabul et' })).toBeVisible();
   await expect(page).toHaveURL(/\/panel\/davet\/$/); // the token is removed from the address at once
   await page.getByLabel('E-posta').fill(email);

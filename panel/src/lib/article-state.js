@@ -38,6 +38,15 @@ export const statusLabel = (status) => STATUS_LABELS[status] || status;
 export const OPEN_STATUSES = ['draft', 'in_review', 'changes_requested'];
 export const openVersion = (versions) => versions.find((version) => OPEN_STATUSES.includes(version.status)) || null;
 
+// The version a screen shows for one language (versions newest first): the open one, else the
+// live one, else the newest approved, else the newest.
+export function shownVersion(versions, liveId) {
+  return openVersion(versions)
+    || versions.find((version) => version.id === liveId)
+    || versions.find((version) => version.status === 'approved')
+    || versions[0] || null;
+}
+
 function stateOf(versions, liveId) {
   const open = openVersion(versions);
   if (liveId) return open ? 'yayında, yeni taslak var' : 'yayında';
@@ -149,4 +158,105 @@ export function filterNewsRows(rows, filters) {
     if (f.lang) return row.state[f.lang] !== 'yok';
     return true;
   });
+}
+
+// ---------------------------------------------------------------------------
+// Publishing (Yayın masası and the editor's publish card)
+// ---------------------------------------------------------------------------
+export const PENDING_REQUEST = ['queued', 'building'];
+export const TR_FIRST = 'Önce Türkçe sürüm yayımlanmalı.';
+const isPending = (request) => Boolean(request) && PENDING_REQUEST.includes(request.status);
+
+// request: { status, error, liveUrl } from /api/panel/publish-status, or null for none.
+export function publishButtonState(request) {
+  if (!request) return { label: 'Yayımla', disabled: false };
+  if (isPending(request)) return { label: 'Yayımlanıyor…', disabled: true };
+  if (request.status === 'live') return { label: 'Yayında · Haberi aç', disabled: false, href: request.liveUrl };
+  return { label: 'Yayınlanamadı · Tekrar dene', disabled: false };
+}
+
+export const withdrawConfirmText = (lang) =>
+  (lang === 'tr' ? 'Türkçe ve İngilizce sayfa birlikte kalkar.' : 'Yalnız İngilizce sayfa kalkar.');
+
+// What one language's publish card shows. versions: that language, newest first; live: { tr, en }
+// version ids from desired_live; request: the latest publish_requests row for this article and
+// language, merged with its publish-status answer ({ message, liveUrl }).
+export function publishControls({ lang, versions, live = {}, request }) {
+  const candidate = versions.find((version) => version.status === 'approved') || null;
+  const liveId = live?.[lang] || null;
+  const pending = isPending(request);
+  const failedMessage = request?.status === 'failed' ? (request.message || 'Yayın tamamlanamadı.') : null;
+
+  let publish = null;
+  if (candidate) {
+    const own = request?.kind === 'publish' && request.version_id === candidate.id ? request : null;
+    const isLive = liveId === candidate.id;
+    if (own && !(own.status === 'live' && !isLive)) publish = publishButtonState(own);
+    else if (isLive) publish = null; // live already, with no request to describe it
+    else if (pending) publish = { label: 'Yayımla', disabled: true };
+    else if (lang === 'en' && !live?.tr) publish = { label: 'Yayımla', disabled: true, hint: TR_FIRST };
+    else publish = publishButtonState(null);
+  }
+
+  let withdraw = null;
+  let note = null;
+  if (request?.kind === 'withdraw' && pending) withdraw = { label: 'Yayından kaldırılıyor…', disabled: true };
+  else if (liveId) withdraw = { label: 'Yayından kaldır', disabled: pending };
+  if (request?.kind === 'withdraw' && request.status === 'live' && !liveId) note = 'Yayından kaldırıldı.';
+
+  return { candidate, publish, withdraw, note, message: failedMessage };
+}
+
+const REQUEST_LABELS = { queued: 'Sırada', building: 'Derleniyor', failed: 'Başarısız' };
+export const requestStatusLabel = (kind, status) =>
+  (status === 'live' ? (kind === 'withdraw' ? 'Kaldırıldı' : 'Yayında') : REQUEST_LABELS[status] || status);
+export const REQUEST_TONES = { queued: 'neutral', building: 'warn', live: 'ok', failed: 'off' };
+export const requestKindLabel = (kind) => (kind === 'withdraw' ? 'Yayından kaldırma' : 'Yayın');
+
+export const pendingReviewCount = (versions) =>
+  new Set(versions.filter((version) => version.status === 'in_review').map((version) => version.article_id)).size;
+
+const LANG_CODES = { tr: 'TR', en: 'EN' };
+
+// The three desk queues. versions: every version (any order); live: desired_live rows;
+// covers: { assetId: visibility }; requests: the newest publish requests, newest first.
+export function deskQueues({ articles, versions, live, covers = {}, requests = [] }) {
+  const byArticle = new Map(articles.map((article) => [article.id, { article, tr: [], en: [] }]));
+  for (const version of [...versions].sort((a, b) => b.number - a.number)) byArticle.get(version.article_id)?.[version.lang].push(version);
+  const liveId = (articleId, lang) => live.find((row) => row.article_id === articleId && row.lang === lang)?.version_id || null;
+  const titleOf = (entry) => entry.tr.find((v) => !blank(v.title))?.title || entry.en.find((v) => !blank(v.title))?.title || entry.article.slug;
+  const liveOf = (articleId) => ({ tr: Boolean(liveId(articleId, 'tr')), en: Boolean(liveId(articleId, 'en')) });
+
+  const review = versions.filter((version) => version.status === 'in_review' && byArticle.has(version.article_id))
+    .sort((a, b) => String(a.updated_at).localeCompare(String(b.updated_at)))
+    .map((version) => ({
+      articleId: version.article_id, versionId: version.id, lang: version.lang,
+      title: blank(version.title) ? titleOf(byArticle.get(version.article_id)) : version.title,
+      authorId: version.author_id, updatedAt: version.updated_at, live: liveOf(version.article_id),
+    }));
+
+  const checks = [];
+  for (const entry of byArticle.values()) {
+    const { id } = entry.article;
+    const problems = [];
+    if (liveId(id, 'tr') && !liveId(id, 'en')) problems.push('TR yayında, EN yok.');
+    for (const lang of ['tr', 'en']) {
+      const version = shownVersion(entry[lang], liveId(id, lang));
+      if (!version?.cover_asset_id || version.status === 'superseded') continue;
+      if (covers[version.cover_asset_id] !== 'approved_external') problems.push(`${LANG_CODES[lang]} kapak fotoğrafı dış yayına onaylı değil.`);
+      if (blank(version.cover_alt)) problems.push(`${LANG_CODES[lang]} kapak alternatif metni eksik.`);
+    }
+    if (problems.length) checks.push({ articleId: id, slug: entry.article.slug, title: titleOf(entry), problems, live: liveOf(id) });
+  }
+
+  const recent = requests.map((request) => {
+    const entry = byArticle.get(request.article_id);
+    return {
+      id: request.id, kind: request.kind, lang: request.lang, status: request.status, error: request.error,
+      articleId: request.article_id, title: entry ? titleOf(entry) : '', createdAt: request.created_at,
+      statusLabel: requestStatusLabel(request.kind, request.status), live: liveOf(request.article_id),
+    };
+  });
+
+  return { review, checks, recent };
 }

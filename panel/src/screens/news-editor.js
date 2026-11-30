@@ -7,13 +7,14 @@ import { useEffect, useMemo, useState } from 'preact/hooks';
 import { supabase } from '../lib/supabase.js';
 import { createAutosave } from '../lib/autosave.js';
 import {
-  FIELD_LABELS, approveBlockers, missingFields, newsErrorMessage, openVersion, previewItem, statusLabel,
+  FIELD_LABELS, approveBlockers, missingFields, newsErrorMessage, openVersion, previewItem, shownVersion, statusLabel,
 } from '../lib/article-state.js';
 import { formatIstanbul } from '../lib/format.js';
 import { Field, FormMessage } from '../components/field.js';
 import { StatusPill } from '../components/status-pill.js';
 import { CoverField, CoverSummary, useCover } from '../components/news-cover.js';
 import { NewsPreview } from '../components/news-preview.js';
+import { PublishCard, VersionHistory } from '../components/publish-card.js';
 
 const CATEGORIES = ['Takımdan', 'Özel Günler', 'FRC Gelişmeleri', 'Teknik'];
 const LANGS = [['tr', 'TR', 'Türkçe'], ['en', 'EN', 'İngilizce']];
@@ -32,14 +33,6 @@ const SAVE_TEXT = {
 
 const pick = (version) => Object.fromEntries(CONTENT.map((key) => [key, version[key] ?? (key === 'paragraphs' ? [] : key.endsWith('_id') || key === 'publish_date' || key === 'source_url' ? null : '')]));
 const has = (profile, ...grants) => grants.some((grant) => profile.grants.includes(grant));
-
-// The version a tab shows: the open one, else the live one, else the newest approved, else the newest.
-function shownVersion(versions, liveId) {
-  return openVersion(versions)
-    || versions.find((version) => version.id === liveId)
-    || versions.find((version) => version.status === 'approved')
-    || versions[0] || null;
-}
 
 // UPDATE … WHERE id AND lock_version: zero rows back means someone else saved first.
 async function lockedUpdate(id, lockVersion, patch) {
@@ -336,15 +329,29 @@ export function NewsEditorScreen({ params, profile }) {
 
   async function load(lang) {
     if (!UUID.test(id || '')) { setLoadError('Haber bulunamadı.'); return; }
-    const [article, versions, live] = await Promise.all([
+    const [article, versions, live, requests, audit, directory] = await Promise.all([
       supabase.from('articles').select('id, slug, category, created_by, created_at').eq('id', id).maybeSingle(),
       supabase.from('article_versions').select(VERSION_COLUMNS).eq('article_id', id).order('number', { ascending: false }),
       supabase.from('desired_live').select('lang, version_id').eq('article_id', id),
+      supabase.from('publish_requests').select('id, kind, lang, version_id, status, error, created_at')
+        .eq('article_id', id).order('id', { ascending: false }).limit(20),
+      // Readable by publisher and admin only (RLS); everyone else gets no rows.
+      supabase.from('audit_log').select('id, actor, action, details, at')
+        .eq('target_type', 'article').eq('target_id', id).order('id', { ascending: false }).limit(50),
+      supabase.rpc('member_directory'),
     ]);
     if (article.error || versions.error) { setLoadError('Haber okunamadı. Sayfayı yenileyip tekrar deneyin.'); return; }
     if (!article.data) { setLoadError('Haber bulunamadı.'); return; }
     const liveIds = Object.fromEntries((live.error ? [] : live.data || []).map((row) => [row.lang, row.version_id]));
-    setData({ article: article.data, versions: versions.data || [], live: liveIds });
+    const requestRows = requests.error ? [] : requests.data || [];
+    setData({
+      article: article.data,
+      versions: versions.data || [],
+      live: liveIds,
+      latestRequest: { tr: requestRows.find((row) => row.lang === 'tr') || null, en: requestRows.find((row) => row.lang === 'en') || null },
+      audit: audit.error ? [] : audit.data || [],
+      names: Object.fromEntries((directory.data || []).map((member) => [member.id, member.display_name])),
+    });
     if (lang) setGenerations((value) => ({ ...value, [lang]: value[lang] + 1 }));
     setLoadError(null);
   }
@@ -398,6 +405,11 @@ export function NewsEditorScreen({ params, profile }) {
             isLive=${data.live[lang] === current.version.id} hasOpen=${Boolean(openVersion(current.versions))}
             profile=${profile} onReload=${reload} />
         `}
+        ${has(profile, 'publisher') && html`
+          <${PublishCard} article=${article} lang=${lang} versions=${current.versions} live=${data.live}
+            latestRequest=${data.latestRequest[lang]} onSettled=${() => load()} />
+        `}
+        <${VersionHistory} lang=${lang} versions=${current.versions} audit=${data.audit} names=${data.names} />
       </div>
     `;
   }

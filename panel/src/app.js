@@ -16,6 +16,7 @@ import { MediaScreen } from './screens/media.js';
 import { NewsListScreen } from './screens/news-list.js';
 import { NewArticleScreen } from './screens/news-new.js';
 import { NewsEditorScreen } from './screens/news-editor.js';
+import { NewsDeskScreen } from './screens/news-desk.js';
 
 const LOGIN = '/panel/giris/';
 // preact-iso strips trailing slashes from `path`; panel paths are written with one.
@@ -62,6 +63,7 @@ function Shell({ profile, here, onSignOut }) {
   const isAdmin = profile.grants.includes('admin');
   const canReadNews = ['author', 'publisher', 'media', 'mentor', 'pm'].some((grant) => profile.grants.includes(grant));
   const canWriteNews = ['author', 'publisher'].some((grant) => profile.grants.includes(grant));
+  const canPublish = profile.grants.includes('publisher');
   const canManageMedia = ['publisher', 'media', 'mentor', 'pm'].some((grant) => profile.grants.includes(grant));
   const main = useRef(null);
   const first = useRef(true);
@@ -89,7 +91,7 @@ function Shell({ profile, here, onSignOut }) {
           <${Route} path="/panel/haberler" component=${canReadNews ? NewsListScreen : Forbidden} profile=${profile} />
           <${Route} path="/panel/haberler/yeni" component=${canWriteNews ? NewArticleScreen : Forbidden} profile=${profile} />
           <${Route} path="/panel/haberler/:id" component=${canReadNews ? NewsEditorScreen : Forbidden} profile=${profile} />
-          <${Route} path="/panel/yayin" component=${SoonScreen} title="Yayın masası" />
+          <${Route} path="/panel/yayin" component=${canPublish ? NewsDeskScreen : Forbidden} profile=${profile} />
           <${Route} path="/panel/medya" component=${canManageMedia ? MediaScreen : Forbidden} profile=${profile} />
           <${Route} path="/panel/uyeler" component=${isAdmin ? MembersScreen : Forbidden} profile=${profile} subteams=${subteams} />
           <${Route} default component=${NotFound} />
