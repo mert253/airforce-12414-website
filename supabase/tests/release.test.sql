@@ -17,6 +17,7 @@ create table tests.rel (name text primary key, id bigint);
 create table tests.req (name text primary key, id bigint not null);
 grant usage on schema tests to service_role;
 grant all on tests.ids, tests.rel to service_role;
+grant select on tests.ids, tests.rel to anon, authenticated;
 
 create function tests.id(p_name text) returns uuid
 language sql stable

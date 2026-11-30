@@ -47,3 +47,19 @@ insert into public.subteam_members (member_id, subteam, is_lead) values
   ('00000000-0000-4000-8000-000000000002', 'yazilim', false),
   ('00000000-0000-4000-8000-000000000004', 'elektrik', false),
   ('00000000-0000-4000-8000-000000000005', 'mekanik', true);
+
+-- News desk (fake): one TR draft by yazar@, one approved TR article reviewed by yayin@.
+-- Nothing is in desired_live, so no release exists until someone publishes.
+insert into public.articles (id, slug, category, created_by) values
+  ('00000000-0000-4000-8000-0000000000a1', 'deneme-taslak-haber', 'Takımdan', '00000000-0000-4000-8000-000000000002'),
+  ('00000000-0000-4000-8000-0000000000a2', 'deneme-onayli-haber', 'Teknik', '00000000-0000-4000-8000-000000000003');
+
+insert into public.article_versions (id, article_id, lang, status, title, summary, paragraphs, publish_date,
+                                     author_id, reviewed_by, reviewed_at) values
+  ('00000000-0000-4000-8000-0000000000b1', '00000000-0000-4000-8000-0000000000a1', 'tr', 'draft',
+   'Deneme taslak haber', 'Yerel geliştirme için uydurma bir taslak.', array['Bu metin yalnız yerel denemeler içindir.'],
+   null, '00000000-0000-4000-8000-000000000002', null, null),
+  ('00000000-0000-4000-8000-0000000000b2', '00000000-0000-4000-8000-0000000000a2', 'tr', 'approved',
+   'Deneme onaylı haber', 'Yerel geliştirme için uydurma, onaylanmış bir haber.',
+   array['Bu metin yalnız yerel denemeler içindir.', 'Gerçek bir etkinliği anlatmaz.'],
+   '2026-12-01', '00000000-0000-4000-8000-000000000002', '00000000-0000-4000-8000-000000000003', now());
