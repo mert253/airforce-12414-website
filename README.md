@@ -85,4 +85,4 @@ Bu adımlar hesap gerektirir; kaptan ve mentor elle yapar.
 2. Her projede Auth ayarları: kayıt (sign-up) kapalı, e-posta sağlayıcısı açık, en düşük şifre uzunluğu 10. Site URL `https://team12414.com/panel/`; Redirect URLs listesine yerel geliştirme için `http://127.0.0.1:5173/panel/` ekleyin.
 3. Her projenin URL'sini, publishable key'ini ve secret key'ini (Project Settings → API Keys) barındırmanın ortam değişkenlerine, yerelde ise `.env.local` dosyasına girin. Secret key yalnız sunucu tarafında kalır.
 4. Barındırma kararlaştırılınca `main` dalı için `panel-publish` adlı bir derleme/yayın tetikleme adresi oluşturun ve `DEPLOY_HOOK_URL` değerine yazın (yalnız sunucu).
-5. Staging'de doğrulayın: davet edilmemiş bir adresle giriş başarısız olur; davet edilen yönetici giriş yapabilir.
+5. Staging'de doğrulayın: eklenmemiş bir adresle giriş başarısız olur; eklenen yönetici giriş yapabilir.

@@ -1,4 +1,4 @@
-// /panel/giris/ — e-mail and password. There is no reset e-mail: a new invitation resets it.
+// /panel/giris/ — e-mail and password. There is no reset e-mail: an admin sets a new password.
 import { html } from 'htm/preact';
 import { useState } from 'preact/hooks';
 import { supabase } from '../lib/supabase.js';
@@ -39,7 +39,7 @@ export function LoginScreen() {
           ${busy ? 'Giriş yapılıyor…' : 'Giriş yap'}
         </button>
       </form>
-      <p class="auth-note">Şifrenizi unuttuysanız takım yöneticisinden yeni bir davet bağlantısı isteyin.</p>
+      <p class="auth-note">Şifrenizi unuttuysanız takım yöneticisinden yeni şifre isteyin.</p>
     <//>
   `;
 }

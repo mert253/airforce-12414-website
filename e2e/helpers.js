@@ -138,35 +138,19 @@ export async function signIn(page, { email, password }) {
   await expect(page.getByRole('heading', { level: 1, name: 'Bugün' })).toBeVisible();
 }
 
-// Admin opens Üyeler and creates an invitation; returns the one-time link.
-export async function createInvite(page, { email, displayName, subteams = [], grants = [] }) {
+// Admin opens Üyeler and adds a member with a first password.
+export async function addMember(page, { email, displayName, password = NEW_PASSWORD, subteams = [], grants = [] }) {
   await page.goto('/panel/uyeler/');
   await expect(page.getByRole('heading', { level: 1, name: 'Üyeler' })).toBeVisible();
-  const form = page.getByRole('form', { name: 'Davet aç' });
+  const form = page.getByRole('form', { name: 'Üye ekle' });
   await form.getByLabel('E-posta').fill(email);
   await form.getByLabel('Ad soyad').fill(displayName);
+  await form.getByLabel('Şifre', { exact: true }).fill(password);
+  await form.getByLabel('Şifre (tekrar)').fill(password);
   for (const name of subteams) await form.getByLabel(name, { exact: true }).check();
   for (const name of grants) await form.getByLabel(name, { exact: true }).check();
-  await form.getByRole('button', { name: 'Davet bağlantısı oluştur' }).click();
-  const link = page.getByLabel('Davet bağlantısı');
-  await expect(link).toHaveValue(/\/panel\/davet\/\?t=/);
-  await expect(page.getByText('Bu bağlantı yalnız şimdi görünür.')).toBeVisible();
-  return link.inputValue();
-}
-
-// The invitee opens the link in their own browser, sets a password and lands on Bugün.
-// The link is built on PUBLIC_SITE_URL (one origin in production); here that is the separate
-// live-site server, so the link is opened on the panel server with the same path and token.
-export async function acceptInvite(page, link, { email, password = NEW_PASSWORD }) {
-  const { pathname, search } = new URL(link);
-  await page.goto(`${pathname}${search}`);
-  await expect(page.getByRole('heading', { level: 1, name: 'Daveti kabul et' })).toBeVisible();
-  await expect(page).toHaveURL(/\/panel\/davet\/$/); // the token is removed from the address at once
-  await page.getByLabel('E-posta').fill(email);
-  await page.getByLabel('Şifre', { exact: true }).fill(password);
-  await page.getByLabel('Şifre (tekrar)').fill(password);
-  await page.getByRole('button', { name: 'Daveti kabul et' }).click();
-  await expect(page.getByRole('heading', { level: 1, name: 'Bugün' })).toBeVisible();
+  await form.getByRole('button', { name: 'Üyeyi ekle' }).click();
+  await expect(form.getByRole('status')).toContainText(`${displayName} eklendi.`);
 }
 
 export async function noHorizontalOverflow(page) {

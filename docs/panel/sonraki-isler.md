@@ -12,12 +12,11 @@ Plan 01 gözden geçirmelerinde bulunup bilinçli olarak ertelenen küçük işl
 
 ## Güvenlik ve veri
 
-- Davet bağlantısındaki belirteci `?t=` yerine `#t=` ile taşı (barındırma erişim kayıtlarına düşmesin).
 - Fotoğraf onayı geri alındığında yeniden derleme tetiklenmiyor; fotoğraf bir sonraki yayına kadar canlıda kalır. Yayın masasına uyarı ya da otomatik derleme ekle.
 - Yazar, yayındaki haberin kategorisini incelemesiz değiştirebiliyor.
-- Davet kabulünde şifre, davet satırı kilitlenmeden önce değişiyor (kapatılan üyelerin davetleri artık iptal ediliyor; kalan risk düşük).
-- Üye ve davet listeleri yönetici denetiminden sonra servis anahtarıyla okunuyor; RLS ikinci katman olarak eklenebilir.
-- `update_member` değişmeyen alanlar için de denetim kaydı yazıyor; `accept-invite` için hız sınırı yok.
+- Üye eklemede şifre, `accept_invitation` kaydı yazmadan önce değişiyor; kayıt başarısız olursa iç davet iptal edilir ama Auth hesabı kalır (aynı adresle yeniden eklemek onu kullanır).
+- Üye listesi yönetici denetiminden sonra servis anahtarıyla okunuyor; RLS ikinci katman olarak eklenebilir.
+- `update_member` değişmeyen alanlar için de denetim kaydı yazıyor.
 - Son yönetici koruması sezon değişimini (`members.season`, `current_season`) kapsamıyor — sezon devri işinde ele alınmalı.
 - Yedek: `SUPABASE_DB_URL` komut satırı argümanı olarak geçiyor (yönetici makinesinde süreç listesinde görünür).
 

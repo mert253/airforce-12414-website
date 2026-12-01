@@ -8,7 +8,6 @@ import { menuFor } from './lib/nav.js';
 import { AuthLayout } from './components/auth-layout.js';
 import { BottomNav, SideNav } from './components/bottom-nav.js';
 import { LoginScreen } from './screens/login.js';
-import { InviteScreen } from './screens/invite.js';
 import { HomeScreen } from './screens/home.js';
 import { MoreScreen, SoonScreen } from './screens/more.js';
 import { MembersScreen } from './screens/members.js';
@@ -107,10 +106,7 @@ function Panel() {
   const session = useSession();
   const here = withSlash(path);
   const onLogin = here === LOGIN;
-  const onInvite = here === '/panel/davet/';
-
   useEffect(() => {
-    if (onInvite) return;
     if (session.status === 'signed_out' && !onLogin) route(LOGIN, true);
     if ((session.status === 'ready' || session.status === 'inactive') && onLogin) route('/panel/', true);
   }, [session.status, here]);
@@ -120,7 +116,6 @@ function Panel() {
     route(LOGIN, true);
   }
 
-  if (onInvite) return html`<${InviteScreen} />`;
   if (session.status === 'loading') return html`<${Loading} />`;
   if (session.status === 'signed_out') return onLogin ? html`<${LoginScreen} />` : html`<${Loading} />`;
   if (session.status === 'inactive') {

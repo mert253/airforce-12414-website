@@ -62,7 +62,7 @@ test('any other error becomes 500 internal_error without leaking the message', a
 
 test('the panel endpoints of the member API are registered', async () => {
   const { routes } = await import('./router.js');
-  for (const name of ['health', 'invitations', 'accept-invite', 'members', 'publish', 'publish-status']) {
+  for (const name of ['health', 'members', 'member-password', 'publish', 'publish-status']) {
     assert.equal(typeof routes[name], 'function', name);
   }
 });

@@ -1,4 +1,4 @@
-// The navy frame around the screens shown before the panel opens (login, invite, status messages).
+// The navy frame around the screens shown before the panel opens (login, status messages).
 import { html } from 'htm/preact';
 
 export function AuthLayout({ title, children }) {

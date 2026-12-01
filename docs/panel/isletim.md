@@ -79,7 +79,8 @@ Bir haber hemen kalkmalı ve panel çalışmıyorsa (önce panelde `Yayından ka
 
 - **İki yönetici kuralı:** her zaman en az iki etkin `admin` olur (mentor + kaptan). Veritabanı son yöneticinin yetkisinin alınmasını ya da kapatılmasını `last_admin` hatasıyla reddeder; önce yeni yönetici eklenir, sonra eskisi çıkarılır.
 - **Mezuniyet / ayrılış:** sezon sonunda (ve biri ayrılınca) yönetici `Üyeler` ekranında kişinin yetkilerini (yayın sorumlusu, medya, yazar) yerine gelen kişiye verir, sonra ayrılan üyeyi kapatır. Kapatılan üye giriş yapsa da veri göremez; yazdığı haberler ve onayları kayıtta kalır.
-- **Şifre unutma:** e-posta gönderimi yoktur. Yönetici aynı adrese yeni bir davet bağlantısı açar; üye bağlantıyla yeni şifresini belirler.
+- **Üye ekleme:** davet bağlantısı yoktur. Yönetici `Üyeler` ekranında `Üye ekle` formuna e-posta, ad, ilk şifre, alt ekip ve yetkileri yazar; hesap hemen açılır, şifreyi üyeye kendisi iletir.
+- **Şifre unutma / değiştirme:** e-posta gönderimi yoktur. Yönetici üyenin satırında `Şifre belirle` ile yeni şifreyi yazar (kendi şifresini de böyle değiştirir).
 - Supabase ve barındırma hesaplarının sahibi okul hesabıdır; ikisinde de iki yönetici bulunur. Mentor değişirse yedek anahtarı da devredilir (yeni anahtar + yeni yedek, bkz. "Yedek").
 
 ## Gizli değerlerin yenilenmesi
@@ -100,7 +101,7 @@ Barındırma seçilince (Revizyon R8) sırayla yapılır; sonuçlar "Prova kayı
 - [ ] Ortam değişkenleri barındırmaya girilir (README → Ortam değişkenleri); üretim derlemesi `RELEASE_REQUIRED=1` ile çalışır; `main` için derleme tetikleme adresi oluşturulur.
 - [ ] `npm run check:deploy -- <adres>` önizleme ve üretim adreslerinde geçer.
 - [ ] **Staging provası** (gözlemci süreyi ve takılan adımları not eder; yazılımı geliştirmeyen bir öğrenci akışı telefondan tamamlar):
-  - [ ] Üye girişi: davetin süresi dolar, yeni davet gönderilir, üye iki alt ekibe eklenir, sonra kapatılır; veri yalnız etkin üyelikte açılır.
+  - [ ] Üye girişi: yönetici üyeyi ilk şifresiyle ekler, şifresini değiştirir, üye iki alt ekibe eklenir, sonra kapatılır; veri yalnız etkin üyelikte açılır.
   - [ ] Haber yaşam döngüsü: ilk kez kullanan editör hazır metin ve görselle TR taslağı 5 dakika içinde hazırlar; onaydan sonra çıkan adres doğru sürümü gösterir.
   - [ ] Hata ve kurtarma: derleme tetikleme adresi geçici olarak bozulur, `Yayınlanamadı` görünür ve eski haber canlı kalır; adres düzeltilir, `Tekrar dene` çalışır; yedekten bir dosya geri yüklenir.
   - [ ] Regresyon: `npm test`, `npm run build`, `npm run check:build`, `npm run check:deploy -- <adres>`.

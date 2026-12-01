@@ -4,9 +4,8 @@ import { HttpError, problem } from './lib/http.js';
 
 export const routes = {
   health: () => import('./panel/health.js'),
-  invitations: () => import('./panel/invitations.js'),
-  'accept-invite': () => import('./panel/accept-invite.js'),
   members: () => import('./panel/members.js'),
+  'member-password': () => import('./panel/member-password.js'),
   publish: () => import('./panel/publish.js'),
   'publish-status': () => import('./panel/publish-status.js'),
 };

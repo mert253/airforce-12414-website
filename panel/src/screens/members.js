@@ -1,9 +1,8 @@
-// /panel/uyeler/ — admin only: open invitations (also how a password is reset), revoke pending
-// ones, and manage members (status, grants, subteams). The server checks every action again.
+// /panel/uyeler/ — admin only: add members with a first password, set passwords, and manage
+// members (status, grants, subteams). The server checks every action again.
 import { html } from 'htm/preact';
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useState } from 'preact/hooks';
 import { apiFetch } from '../lib/api.js';
-import { formatIstanbul } from '../lib/format.js';
 import { Field, FormMessage } from '../components/field.js';
 import { StatusPill } from '../components/status-pill.js';
 import { ConfirmDialog } from '../components/confirm-dialog.js';
@@ -17,7 +16,7 @@ export const GRANT_LABELS = {
   admin: 'Yönetici',
 };
 const GRANTS = Object.keys(GRANT_LABELS);
-const EMPTY_INVITE = { email: '', displayName: '', subteams: [], grants: [] };
+const EMPTY_MEMBER = { email: '', displayName: '', password: '', passwordAgain: '', subteams: [], grants: [] };
 
 const subteamName = (subteams, slug) => subteams.find((item) => item.slug === slug)?.name || slug;
 
@@ -63,56 +62,34 @@ function GrantPicker({ value, onChange }) {
   `;
 }
 
-function CreatedLink({ created }) {
-  const input = useRef(null);
-  const [status, setStatus] = useState('');
-  async function copy() {
-    try {
-      if (!navigator.clipboard?.writeText) throw new Error('no clipboard');
-      await navigator.clipboard.writeText(created.link);
-      setStatus('Bağlantı kopyalandı.');
-    } catch {
-      input.current?.focus();
-      input.current?.select();
-      setStatus('Kopyalanamadı. Bağlantı seçildi; kendiniz kopyalayın.');
-    }
-  }
-  return html`
-    <div class="created-link">
-      <label class="field-label" for="invite-link">Davet bağlantısı</label>
-      <input class="field-input" id="invite-link" ref=${input} readOnly value=${created.link}
-        aria-describedby="invite-link-note" onFocus=${(event) => event.currentTarget.select()} />
-      <p class="field-hint" id="invite-link-note">
-        <strong>Bu bağlantı yalnız şimdi görünür.</strong>
-        ${' '}${created.email} adresine iletin. Son geçerlilik: ${formatIstanbul(created.expiresAt, 'datetime')}.
-      </p>
-      <button type="button" class="button button-primary" onClick=${copy}>Bağlantıyı kopyala</button>
-      <p class="sr-status" role="status" aria-live="polite">${status}</p>
-    </div>
-  `;
-}
-
-function InviteForm({ subteams, prefill, onCreated }) {
-  const [form, setForm] = useState(prefill || EMPTY_INVITE);
+function AddMemberForm({ subteams, onCreated }) {
+  const [form, setForm] = useState(EMPTY_MEMBER);
   const [error, setError] = useState(null);
+  const [success, setSuccess] = useState(null);
   const [busy, setBusy] = useState(false);
-  const [created, setCreated] = useState(null);
   const update = (key) => (value) => setForm((current) => ({ ...current, [key]: value }));
 
   async function submit(event) {
     event.preventDefault();
     if (busy) return;
-    setBusy(true);
     setError(null);
-    setCreated(null);
+    setSuccess(null);
+    if (form.password !== form.passwordAgain) {
+      setError('Şifreler aynı değil.');
+      return;
+    }
+    setBusy(true);
     try {
-      const result = await apiFetch('/api/panel/invitations', {
+      const member = await apiFetch('/api/panel/members', {
         method: 'POST',
-        body: { email: form.email.trim(), displayName: form.displayName.trim(), subteams: form.subteams, grants: form.grants },
+        body: {
+          email: form.email.trim(), displayName: form.displayName.trim(), password: form.password,
+          subteams: form.subteams, grants: form.grants,
+        },
       });
-      setCreated({ ...result, email: form.email.trim().toLowerCase() });
-      setForm(EMPTY_INVITE);
-      onCreated();
+      setSuccess(`${member.displayName} eklendi. ${member.email} adresi ve belirlediğiniz şifreyle giriş yapabilir.`);
+      setForm(EMPTY_MEMBER);
+      onCreated(member);
     } catch (failure) {
       setError(failure.message);
     }
@@ -120,76 +97,67 @@ function InviteForm({ subteams, prefill, onCreated }) {
   }
 
   return html`
-    <form class="card stack" aria-label="Davet aç" onSubmit=${submit} noValidate>
-      <h2 class="card-title" id="invite-heading">${prefill ? 'Şifre yenileme bağlantısı' : 'Davet aç'}</h2>
-      ${prefill && html`<p class="card-text">Kabul edilince ${prefill.email} adresinin şifresi değişir; alt ekip ve yetkiler bu formdakiyle yazılır.</p>`}
-      <${Field} id="invite-email" label="E-posta" type="email" autocomplete="off" required
+    <form class="card stack" aria-label="Üye ekle" onSubmit=${submit} noValidate>
+      <h2 class="card-title">Üye ekle</h2>
+      <${Field} id="member-email" label="E-posta" type="email" autocomplete="off" required
         value=${form.email} onInput=${update('email')} />
-      <${Field} id="invite-name" label="Ad soyad" autocomplete="off" required maxLength=${80}
+      <${Field} id="member-name" label="Ad soyad" autocomplete="off" required maxLength=${80}
         value=${form.displayName} onInput=${update('displayName')} />
-      <${SubteamPicker} idPrefix="invite" subteams=${subteams} value=${form.subteams} onChange=${update('subteams')} />
+      <${Field} id="member-password" label="Şifre" type="password" autocomplete="new-password" required
+        hint="En az 10 karakter. Üyeye kendiniz iletin." value=${form.password} onInput=${update('password')} />
+      <${Field} id="member-password-again" label="Şifre (tekrar)" type="password" autocomplete="new-password" required
+        value=${form.passwordAgain} onInput=${update('passwordAgain')} />
+      <${SubteamPicker} idPrefix="member" subteams=${subteams} value=${form.subteams} onChange=${update('subteams')} />
       <${GrantPicker} value=${form.grants} onChange=${update('grants')} />
-      <${FormMessage} error=${error} />
+      <${FormMessage} error=${error} success=${success} />
       <button type="submit" class="button button-primary" disabled=${busy} aria-busy=${busy ? 'true' : undefined}>
-        Davet bağlantısı oluştur
+        Üyeyi ekle
       </button>
-      ${created && html`<${CreatedLink} created=${created} />`}
     </form>
   `;
 }
 
-function PendingInvitations({ invitations, subteams, onRevoked }) {
+function PasswordEditor({ member, idPrefix, onDone }) {
+  const [password, setPassword] = useState('');
+  const [again, setAgain] = useState('');
   const [error, setError] = useState(null);
-  const [busyId, setBusyId] = useState(null);
-  async function revoke(invitation) {
-    setBusyId(invitation.id);
+  const [busy, setBusy] = useState(false);
+
+  async function save() {
     setError(null);
+    if (password !== again) {
+      setError('Şifreler aynı değil.');
+      return;
+    }
+    setBusy(true);
     try {
-      await apiFetch(`/api/panel/invitations?id=${encodeURIComponent(invitation.id)}`, { method: 'DELETE' });
-      onRevoked();
+      await apiFetch('/api/panel/member-password', { method: 'POST', body: { memberId: member.id, password } });
+      onDone('Şifre değişti.');
     } catch (failure) {
       setError(failure.message);
+      setBusy(false);
     }
-    setBusyId(null);
   }
+
   return html`
-    <section class="card stack" aria-labelledby="pending-heading">
-      <h2 class="card-title" id="pending-heading">Bekleyen davetler</h2>
+    <div class="row-editor stack">
+      <${Field} id=${`${idPrefix}-password`} label="Yeni şifre" type="password" autocomplete="new-password"
+        hint="En az 10 karakter." value=${password} onInput=${setPassword} />
+      <${Field} id=${`${idPrefix}-password-again`} label="Yeni şifre (tekrar)" type="password" autocomplete="new-password"
+        value=${again} onInput=${setAgain} />
       <${FormMessage} error=${error} />
-      ${invitations.length === 0
-        ? html`<p class="card-text muted">Bekleyen davet yok.</p>`
-        : html`
-          <ul class="row-list">
-            ${invitations.map((invitation) => html`
-              <li class="row">
-                <div class="row-main">
-                  <p class="row-title" id=${`invite-${invitation.id}`}>${invitation.displayName}</p>
-                  <p class="row-meta">${invitation.email}</p>
-                  <p class="row-meta">
-                    ${invitation.subteams.map((item) => subteamName(subteams, item.slug)).join(', ') || 'Alt ekip yok'}
-                    ${invitation.grants.length > 0 && ` · ${invitation.grants.map((grant) => GRANT_LABELS[grant] || grant).join(', ')}`}
-                  </p>
-                  <p class="row-meta">
-                    ${invitation.expired
-                      ? html`<${StatusPill} tone="off">Süresi doldu<//>`
-                      : html`<${StatusPill} tone="warn">Bekliyor<//>`}
-                    ${' '}Son geçerlilik: ${formatIstanbul(invitation.expiresAt, 'datetime')}
-                  </p>
-                </div>
-                <div class="row-actions">
-                  <button type="button" class="button button-secondary" disabled=${busyId === invitation.id}
-                    aria-describedby=${`invite-${invitation.id}`} onClick=${() => revoke(invitation)}>İptal et</button>
-                </div>
-              </li>
-            `)}
-          </ul>
-        `}
-    </section>
+      <div class="row-actions">
+        <button type="button" class="button button-primary" disabled=${busy} onClick=${save}>Şifreyi kaydet</button>
+        <button type="button" class="button button-secondary" disabled=${busy} onClick=${() => onDone(null)}>Vazgeç</button>
+      </div>
+    </div>
   `;
 }
 
-function MemberRow({ member, subteams, selfId, onSaved, onResetLink }) {
+function MemberRow({ member, subteams, selfId, onSaved }) {
   const [editing, setEditing] = useState(false);
+  const [settingPassword, setSettingPassword] = useState(false);
+  const [notice, setNotice] = useState(null);
   const [draft, setDraft] = useState({ grants: member.grants, subteams: member.subteams });
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -234,7 +202,9 @@ function MemberRow({ member, subteams, selfId, onSaved, onResetLink }) {
         </p>
         <p class="row-meta">${member.grants.map((grant) => GRANT_LABELS[grant] || grant).join(', ') || 'Ek yetki yok'}</p>
       </div>
-      ${editing
+      ${settingPassword && html`<${PasswordEditor} member=${member} idPrefix=${nameId}
+        onDone=${(message) => { setSettingPassword(false); setNotice(message); }} />`}
+      ${!settingPassword && (editing
         ? html`
           <div class="row-editor stack">
             <${SubteamPicker} idPrefix=${nameId} subteams=${subteams} value=${draft.subteams}
@@ -253,10 +223,10 @@ function MemberRow({ member, subteams, selfId, onSaved, onResetLink }) {
             <button type="button" class="button button-secondary" aria-describedby=${nameId} disabled=${busy}
               onClick=${toggleStatus}>${active ? 'Kapat' : 'Aç'}</button>
             <button type="button" class="button button-secondary" aria-describedby=${nameId}
-              onClick=${() => onResetLink(member)}>Şifre yenileme bağlantısı</button>
+              onClick=${() => { setNotice(null); setSettingPassword(true); }}>Şifre belirle</button>
           </div>
-        `}
-      <${FormMessage} error=${error} />
+        `)}
+      <${FormMessage} error=${error} success=${notice} />
       <${ConfirmDialog} open=${confirmSelf} title="Kendi hesabınızı kapatın" confirmLabel="Kapat" destructive
         busy=${busy} onClose=${() => setConfirmSelf(false)}
         onConfirm=${() => { setConfirmSelf(false); patch({ status: 'inactive' }); }}>
@@ -268,27 +238,14 @@ function MemberRow({ member, subteams, selfId, onSaved, onResetLink }) {
 
 export function MembersScreen({ profile, subteams }) {
   const [members, setMembers] = useState(null);
-  const [invitations, setInvitations] = useState([]);
   const [loadError, setLoadError] = useState(null);
-  const [prefill, setPrefill] = useState(null);
-  const [formKey, setFormKey] = useState(0);
-  const formTop = useRef(null);
 
-  const loadInvitations = () => apiFetch('/api/panel/invitations').then(setInvitations);
-  const loadAll = () => Promise.all([apiFetch('/api/panel/members').then(setMembers), loadInvitations()])
-    .catch((failure) => setLoadError(failure.message));
+  useEffect(() => {
+    apiFetch('/api/panel/members').then(setMembers).catch((failure) => setLoadError(failure.message));
+  }, []);
 
-  useEffect(() => { loadAll(); }, []);
-
-  function resetLink(member) {
-    setPrefill({ email: member.email, displayName: member.displayName, subteams: member.subteams, grants: member.grants });
-    setFormKey((key) => key + 1);
-    requestAnimationFrame(() => {
-      formTop.current?.scrollIntoView({ block: 'start' });
-      document.getElementById('invite-email')?.focus();
-    });
-  }
-
+  const added = (member) => setMembers((list) => [...(list || []), member]
+    .sort((a, b) => a.displayName.localeCompare(b.displayName, 'tr')));
   const saved = (updated) => setMembers((list) => list.map((item) => (item.id === updated.id ? updated : item)));
 
   return html`
@@ -297,16 +254,8 @@ export function MembersScreen({ profile, subteams }) {
     </header>
     ${loadError && html`<p class="form-message is-error" role="alert">${loadError}</p>`}
     <div class="members-layout">
-      <div class="members-side" ref=${formTop}>
-        <${InviteForm} key=${formKey} subteams=${subteams} prefill=${prefill}
-          onCreated=${() => { setPrefill(null); loadInvitations().catch((failure) => setLoadError(failure.message)); }} />
-        ${prefill && html`
-          <button type="button" class="button button-text" onClick=${() => { setPrefill(null); setFormKey((key) => key + 1); }}>
-            Yeni davete dön
-          </button>
-        `}
-        <${PendingInvitations} invitations=${invitations} subteams=${subteams}
-          onRevoked=${() => loadInvitations().catch((failure) => setLoadError(failure.message))} />
+      <div class="members-side">
+        <${AddMemberForm} subteams=${subteams} onCreated=${added} />
       </div>
       <section class="card stack members-main" aria-labelledby="members-heading">
         <h2 class="card-title" id="members-heading">Takım üyeleri</h2>
@@ -315,7 +264,7 @@ export function MembersScreen({ profile, subteams }) {
           <ul class="row-list">
             ${members.map((member) => html`
               <${MemberRow} key=${member.id} member=${member} subteams=${subteams} selfId=${profile.id}
-                onSaved=${saved} onResetLink=${resetLink} />
+                onSaved=${saved} />
             `)}
           </ul>
         `}
