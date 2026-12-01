@@ -33,3 +33,11 @@ Plan 01 gözden geçirmelerinde bulunup bilinçli olarak ertelenen küçük işl
 - Medya: canlı kullanım uyarısı kaydettikten sonra kayboluyor; salt okunur onay alanında gerekçe yazmıyor.
 - Üyeler: Kaydet/Vazgeç sonrası odak kayboluyor; alt ekipler yüklenemezse hata gösterilmiyor; boş giriş alanında bağlantı hatası metni çıkıyor; giriş sonrası derin bağlantı korunmuyor.
 - Yayın masası: her turda 200 isteğe kadar okuyor; "Eksik kontroller" taslakları da listeliyor; yayından sonra odak `body`'ye düşüyor.
+
+## Supabase önerileri (1 Aralık 2026, staging)
+
+- Performans: 17 RLS kuralı `auth.uid()` çağrısını her satır için yeniden değerlendiriyor (`members`, `subteam_members`, `member_grants`, `articles`, `article_versions`, `media_assets`, `meeting_rsvps`, `meeting_attendance`, `announcement_acks`, `resources`); `(select auth.uid())` biçimine çevrilmeli. Veri küçük olduğu için şimdilik acil değil.
+- Performans: 21 yabancı anahtarın dizini yok (çoğu `created_by`/`member_id`/`*_by` sütunları; `publish_requests` dört tane). Listeler büyüdükçe sık sorgulananlara dizin eklenmeli.
+- Performans: `audit_log` için iki ayrı izin veren SELECT kuralı var (`audit_log_select`, `audit_log_select_article`); tek kurala birleştirilebilir.
+- Kullanılmayan dizin uyarıları yeni tablolarda veri olmadığından çıkıyor; pilottan sonra yeniden bakılmalı.
+- Güvenlik: `get_build_release()` anon tarafından, `member_directory()` giriş yapmış kullanıcı tarafından çağrılabilen security definer; ikisi de bilerek açık, gözden geçirildi. Sızdırılmış şifre koruması (HaveIBeenPwned) kapalı. Bu koruma Pro plan ister.
