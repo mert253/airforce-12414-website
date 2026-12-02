@@ -1,7 +1,7 @@
 // Login screen and the task/meeting forms at 375×812. Local seed admin only (supabase/seed.sql);
 // nothing is saved: every scenario stops at validation.
 import { test, expect } from '@playwright/test';
-import { ADMIN, noHorizontalOverflow, signIn } from './helpers.js';
+import { ADMIN, DEV_PASSWORD, noHorizontalOverflow, signIn } from './helpers.js';
 
 test.use({ viewport: { width: 375, height: 812 } });
 
@@ -55,5 +55,61 @@ test('admin: new task form has sections and focuses the title after an empty sav
   }
   await page.getByRole('button', { name: 'Kaydet' }).click();
   await expect(page.getByLabel('Başlık')).toBeFocused();
+  await noHorizontalOverflow(page);
+});
+
+// Weekly note at 375×812. Read-only: no field is typed into, so nothing is autosaved.
+const MEMBER = { email: 'uye@example.test', password: DEV_PASSWORD };
+const LEAD = { email: 'lider@example.test', password: DEV_PASSWORD };
+
+async function openWeekly(page, account) {
+  await signIn(page, account);
+  await page.goto('/panel/haftalik/');
+  await expect(page.getByRole('heading', { level: 1, name: 'Haftalık not' })).toBeVisible();
+  await expect(page.getByRole('group', { name: 'Takım içi notlar' })).toBeVisible();
+}
+
+test('weekly note: member sees internal notes and the external text apart, without an excerpt field', async ({ page }) => {
+  await openWeekly(page, MEMBER);
+  const internal = page.getByRole('group', { name: 'Takım içi notlar' });
+  const shared = page.getByRole('group', { name: 'Liderin onayladığı dış metin' });
+  await expect(internal.getByLabel('Bu hafta ne yaptık?')).toBeEditable();
+  await expect(internal.getByLabel('Sonraki adım')).toBeVisible();
+  await expect(internal.getByLabel('Başka ekipten ne bekliyoruz?')).toBeVisible();
+  await expect(shared.getByText('Haberde yalnız bu metin kullanılabilir.')).toBeVisible();
+  await expect(shared.getByText('Dışarıda paylaşılabilecek kısa metni ekip lideri yazar.')).toBeVisible();
+  await expect(shared.getByRole('textbox')).toHaveCount(0);
+  await expect(page.getByLabel('Dışarıda paylaşılabilecek kısa metin')).toHaveCount(0);
+  const a = await internal.boundingBox();
+  const b = await shared.boundingBox();
+  expect(a.y + a.height).toBeLessThanOrEqual(b.y);
+  await noHorizontalOverflow(page);
+});
+
+test('weekly note: a lead sees the excerpt field in the external section only', async ({ page }) => {
+  await openWeekly(page, LEAD);
+  const internal = page.getByRole('group', { name: 'Takım içi notlar' });
+  const shared = page.getByRole('group', { name: 'Liderin onayladığı dış metin' });
+  await expect(shared.getByLabel('Dışarıda paylaşılabilecek kısa metin')).toBeEditable();
+  await expect(internal.getByLabel('Dışarıda paylaşılabilecek kısa metin')).toHaveCount(0);
+  await noHorizontalOverflow(page);
+});
+
+test('weekly note: week navigation goes back then forward without overflow', async ({ page }) => {
+  await openWeekly(page, MEMBER);
+  const label = page.getByRole('group', { name: 'Hafta seçimi' }).getByRole('status');
+  const next = page.getByRole('button', { name: 'Sonraki hafta' });
+  await expect(label).toContainText('bu hafta');
+  await expect(next).toBeDisabled();
+
+  await page.getByRole('button', { name: 'Önceki hafta' }).click();
+  await expect(label).not.toContainText('bu hafta');
+  await expect(next).toBeEnabled();
+  await expect(page.getByText('bu hafta not yok')).toHaveCount(0);
+  await noHorizontalOverflow(page);
+
+  await next.click();
+  await expect(label).toContainText('bu hafta');
+  await expect(next).toBeDisabled();
   await noHorizontalOverflow(page);
 });

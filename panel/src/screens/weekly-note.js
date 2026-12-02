@@ -126,7 +126,7 @@ export function WeeklyNoteScreen({ profile, subteamNames = {} }) {
         <button type="button" class="button button-secondary" disabled=${week >= current}
           onClick=${() => setWeek(addDays(week, 7))}>Sonraki hafta</button>
       </div>
-      ${state.status === 'ready' && html`<p class="row-meta">${state.note ? `${name} notu yazıldı.` : `${name} için bu hafta not yok.`}</p>`}
+      ${state.status === 'ready' && html`<p class="row-meta">${state.note ? `${name} notu yazıldı.` : `${name} için ${week === current ? 'bu hafta' : 'seçilen haftada'} not yok.`}</p>`}
     </section>
     ${state.status === 'loading' && html`<p class="muted" role="status">Not yükleniyor…</p>`}
     ${state.status === 'error' && html`
