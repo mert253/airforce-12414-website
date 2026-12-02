@@ -688,3 +688,15 @@ p { margin: 0; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: .01ms !important; }
 }
+
+/* Mobile list quality: İşlerim and Gelen kutusu (additive) */
+.work-empty { display: grid; gap: var(--space-2); justify-items: start; }
+.row-actions .button, .work-empty .button { min-height: 44px; }
+.row-title, .inbox-title { line-height: 1.35; }
+.inbox-item { min-height: 44px; }
+.row-title:focus-visible, .inbox-item:focus-visible { scroll-margin-block: 72px 88px; }
+@media (max-width: 480px) {
+  .row-actions .button { flex: 1 1 100%; white-space: normal; text-align: center; }
+  .row { gap: var(--space-2); }
+  .inbox-item { padding-block: var(--space-2); }
+}

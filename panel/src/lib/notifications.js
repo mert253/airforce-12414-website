@@ -14,6 +14,20 @@ export function unreadCount(list) {
   return list.filter((item) => !item.read_at).length;
 }
 
+// Inbox view: 'unread' or 'all' (anything else shows all).
+export function filterInbox(list, view) {
+  return view === 'unread' ? list.filter((item) => !item.read_at) : [...list];
+}
+
+export function inboxEmptyText(view, total) {
+  if (view === 'unread' && total > 0) return 'Okunmamış bildirim yok. Tüm bildirimleri görmek için “Tümü”nü seçin.';
+  return 'Henüz bildiriminiz yok.';
+}
+
+export function markAllMessage(count) {
+  return count > 0 ? `${count} bildirim okundu olarak işaretlendi.` : 'Okunmamış bildirim yoktu.';
+}
+
 export function bellLabel(count) {
   return count > 0 ? `${count} okunmamış bildirim` : 'Okunmamış bildirim yok';
 }

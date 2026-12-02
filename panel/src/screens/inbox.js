@@ -4,8 +4,8 @@ import { html } from 'htm/preact';
 import { useEffect, useState } from 'preact/hooks';
 import { supabase } from '../lib/supabase.js';
 import { formatIstanbul } from '../lib/format.js';
-import { safePanelLink, sortInbox, unreadCount } from '../lib/notifications.js';
-import { refreshUnread, setUnread } from '../lib/notifications-store.js';
+import { filterInbox, inboxEmptyText, markAllMessage, safePanelLink, sortInbox, unreadCount } from '../lib/notifications.js';
+import { refreshUnread } from '../lib/notifications-store.js';
 import { StatusPill } from '../components/status-pill.js';
 
 const LIMIT = 100;
@@ -15,6 +15,7 @@ export function InboxScreen() {
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
+  const [view, setView] = useState('all');
 
   useEffect(() => {
     let stopped = false;
@@ -40,15 +41,17 @@ export function InboxScreen() {
     setBusy(true);
     setMessage('');
     const stamp = new Date().toISOString();
-    const { error: failure } = await supabase.from('notifications').update({ read_at: stamp }).is('read_at', null);
+    const { data, error: failure } = await supabase.from('notifications')
+      .update({ read_at: stamp }).is('read_at', null).select('id');
     setBusy(false);
-    if (failure) return setMessage('İşlem tamamlanamadı. Biraz sonra tekrar deneyin.');
-    setRows((list) => list.map((item) => (item.read_at ? item : { ...item, read_at: stamp })));
-    setUnread(0);
-    setMessage('Tüm bildirimler okundu olarak işaretlendi.');
+    if (failure) return setMessage('İşlem tamamlanamadı. Sayfayı yenileyip tekrar deneyin.');
+    const done = new Set((data || []).map((item) => item.id));
+    setRows((list) => list.map((item) => (item.read_at || !done.has(item.id) ? item : { ...item, read_at: stamp })));
+    setMessage(markAllMessage(done.size));
+    refreshUnread();
   };
 
-  const list = rows ? sortInbox(rows) : [];
+  const list = rows ? filterInbox(sortInbox(rows), view) : [];
   const unread = rows ? unreadCount(rows) : 0;
 
   return html`
@@ -64,8 +67,16 @@ export function InboxScreen() {
     <p class="sr-status" role="status">${message}</p>
     ${error && html`<p class="card" role="alert">${error}</p>`}
     ${!error && rows === null && html`<p class="muted" role="status">Bildirimler yükleniyor…</p>`}
+    ${rows && rows.length > 0 && html`
+      <div class="row-actions" role="group" aria-label="Bildirim görünümü">
+        ${[['all', `Tümü (${rows.length})`], ['unread', `Okunmamış (${unread})`]].map(([key, label]) => html`
+          <button type="button" class=${`button ${view === key ? 'button-primary' : 'button-secondary'}`}
+            aria-pressed=${view === key} onClick=${() => setView(key)}>${label}</button>
+        `)}
+      </div>
+    `}
     ${rows && list.length === 0 && html`
-      <section class="card"><p class="card-text">Henüz bildiriminiz yok.</p></section>
+      <section class="card"><p class="card-text">${inboxEmptyText(view, rows.length)}</p></section>
     `}
     ${list.length > 0 && html`
       <ul class="inbox-list">

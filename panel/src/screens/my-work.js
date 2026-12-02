@@ -100,7 +100,16 @@ export function MyWorkScreen({ profile, subteamNames = {} }) {
     <p class="sr-status" role="status">${message}</p>
     <section class="card" aria-label=${TAB_LABELS[current]}>
       ${list.length === 0
-        ? html`<p class="card-text muted">${current === 'mine' ? 'Size atanmış iş yok.' : 'Bu listede iş yok.'}</p>`
+        ? html`
+          <div class="work-empty">
+            <p class="card-text muted">${tabs[current].length > 0
+              ? 'Seçili duruma uyan iş yok.'
+              : current === 'mine' ? 'Size atanmış iş yok.' : 'Bu listede iş yok.'}</p>
+            ${filter !== '' && tabs[current].length > 0 && html`
+              <button type="button" class="button button-secondary" onClick=${() => setFilter('')}>Tüm durumları göster</button>`}
+            ${tabs[current].length === 0 && current !== 'mine' && html`
+              <button type="button" class="button button-secondary" onClick=${() => setTab('mine')}>Bana atanan işlere dön</button>`}
+          </div>`
         : html`
           <ul class="row-list">
             ${list.map((task) => {
@@ -113,9 +122,10 @@ export function MyWorkScreen({ profile, subteamNames = {} }) {
                       <${StatusPill} tone=${task.status === 'waiting' ? 'warn' : task.status === 'done' ? 'ok' : 'neutral'}>${statusLabel(task.status)}<//>
                       ${due.dueLabel && html` <${StatusPill} tone=${due.overdue ? 'danger' : 'off'}>${due.dueLabel}<//>`}
                     </span>
-                    <span class="row-meta">${subteamNames[task.subteam] || task.subteam} · ${names[task.owner_id] || 'Sorumlu'}</span>
-                    ${ready.has(task.id) && html`<span class="row-meta">Beklenen iş tamamlandı.</span>`}
+                    <span class="row-meta">${subteamNames[task.subteam] || task.subteam}${current === 'mine' ? '' : ` · ${names[task.owner_id] || 'Sorumlu'}`}</span>
                   </div>
+                  ${ready.has(task.id) && !(task.owner_id === profile.id || canManageTask(task, profile)) && html`
+                    <span class="row-meta">Beklenen iş tamamlandı.</span>`}
                   ${ready.has(task.id) && (task.owner_id === profile.id || canManageTask(task, profile)) && html`
                     <div class="row-actions">
                       <button type="button" class="button button-primary" onClick=${() => start(task)}>Beklenen iş tamamlandı · Başla</button>
