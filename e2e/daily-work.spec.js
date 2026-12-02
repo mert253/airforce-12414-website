@@ -61,7 +61,7 @@ test('daily work: answer a meeting, open own task, unblock, change time, cancel'
   test.setTimeout(3 * 60_000);
   const db = service();
   const tag = unique();
-  const meetingTitle = `E2E toplantı ${tag}`;
+  const meetingTitle = `E2E toplantı ${tag} ${'W'.repeat(38)}`;
   const ownTitle = `E2E elektrik işi ${tag}`;
   const drawingTitle = `E2E mekanik çizim ${tag}`;
   const waitingTitle = `E2E bekleyen montaj ${tag}`;
@@ -94,7 +94,8 @@ test('daily work: answer a meeting, open own task, unblock, change time, cancel'
   const member = await phone.member.newPage();
   await signIn(member, MEMBER);
   await noHorizontalOverflow(member);
-  await expect(member.getByText(meetingTitle)).toBeVisible();
+  await expect(member.getByRole('link', { name: meetingTitle })).toHaveAttribute('href', `/panel/takvim/${meeting.data.id}/`);
+  await expect(member.getByRole('link', { name: ownTitle })).toHaveAttribute('href', `/panel/islerim/${own.data.id}/`);
   await member.getByRole('button', { name: 'Katılacağım' }).click();
   await expect(member.getByText('Yanıtınız kaydedildi: Katılacağım.')).toBeVisible();
   await noHorizontalOverflow(member);

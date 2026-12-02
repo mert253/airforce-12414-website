@@ -64,6 +64,7 @@ function MeetingCard({ profile, meetings, rsvps, notices }) {
       <section class="card" aria-labelledby="today-meeting">
         <h2 class="card-title" id="today-meeting">Sıradaki toplantı</h2>
         <p class="card-text">Yaklaşan toplantı yok.</p>
+        <p class="card-text"><a href="/panel/takvim/">Takvime bak</a></p>
       </section>
     `;
   }
@@ -85,9 +86,9 @@ function MeetingCard({ profile, meetings, rsvps, notices }) {
   return html`
     <section class="card card-next" aria-labelledby="today-meeting">
       <p class="screen-kicker">Sıradaki toplantı</p>
-      <h2 class="card-title" id="today-meeting"><time datetime=${meeting.starts_at}>${formatIstanbul(meeting.starts_at, 'meeting')}</time> · ${meeting.location}</h2>
+      <h2 class="card-title" id="today-meeting"><a href=${`/panel/takvim/${meeting.id}/`}>${meeting.title}</a></h2>
       <p class="card-text">
-        ${meeting.title}
+        <time datetime=${meeting.starts_at}>${formatIstanbul(meeting.starts_at, 'meeting')}</time> · ${meeting.location}
         ${changed && html` <${StatusPill} tone="warn">Saat değişti<//>`}
       </p>
       <p class="card-text muted">${answer ? `Yanıtınız: ${RSVP_LABELS[answer]}` : 'Henüz yanıt vermediniz.'}</p>
@@ -120,7 +121,7 @@ function TaskCards({ cards, subteamNames }) {
           return html`
             <li class="row" key=${task.id}>
               <div class="row-main">
-                <span class="row-title">${task.title}</span>
+                <a class="row-title" href=${`/panel/islerim/${task.id}/`}>${task.title}</a>
                 <span class="row-meta">
                   <${StatusPill} tone=${task.status === 'waiting' ? 'warn' : 'neutral'}>${statusLabel(task.status)}<//>
                   ${task.dueLabel && html` <${StatusPill} tone=${task.overdue ? 'danger' : 'off'}>${task.dueLabel}<//>`}
@@ -175,7 +176,8 @@ function Announcements({ profile, list, acked }) {
 function Resources({ list }) {
   return html`
     <section class="card" aria-labelledby="today-resources">
-      <h2 class="card-title" id="today-resources">Bu hafta size atanmış iş yok.</h2>
+      <h2 class="card-title" id="today-resources">Size atanmış açık iş yok.</h2>
+      <p class="card-text"><a href="/panel/islerim/">İşlerim'e bak</a></p>
       ${list.length > 0
         ? html`
           <p class="card-text muted">Ekibinizin sabit kaynakları:</p>
