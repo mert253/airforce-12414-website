@@ -6,6 +6,7 @@ import { html } from 'htm/preact';
 import { useEffect, useState } from 'preact/hooks';
 import { supabase } from '../lib/supabase.js';
 import { formatIstanbul } from '../lib/format.js';
+import { saveRsvp } from '../lib/meeting-data.js';
 import { pendingReviewCount } from '../lib/article-state.js';
 import { statusLabel } from '../lib/tasks.js';
 import {
@@ -66,8 +67,7 @@ function MeetingCard({ profile, meetings, rsvps, notices }) {
   async function reply(response) {
     setBusy(true);
     setMessage('');
-    const { error } = await supabase.from('meeting_rsvps')
-      .upsert({ meeting_id: meeting.id, member_id: profile.id, response }, { onConflict: 'meeting_id,member_id' });
+    const { error } = await saveRsvp(meeting.id, profile.id, response);
     setBusy(false);
     if (error) {
       return setMessage(/meeting_cancelled/.test(error.message || '') ? 'Bu toplantı iptal edildi.' : FAILED);

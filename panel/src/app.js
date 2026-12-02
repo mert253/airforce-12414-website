@@ -13,6 +13,12 @@ import { LoginScreen } from './screens/login.js';
 import { HomeScreen } from './screens/home.js';
 import { MoreScreen, SoonScreen } from './screens/more.js';
 import { InboxScreen } from './screens/inbox.js';
+import { MyWorkScreen } from './screens/my-work.js';
+import { TaskFormScreen } from './screens/task-form.js';
+import { TaskDetailScreen } from './screens/task-detail.js';
+import { CalendarScreen } from './screens/calendar.js';
+import { MeetingFormScreen } from './screens/meeting-form.js';
+import { MeetingDetailScreen } from './screens/meeting-detail.js';
 import { MembersScreen } from './screens/members.js';
 import { MediaScreen } from './screens/media.js';
 import { NewsListScreen } from './screens/news-list.js';
@@ -105,8 +111,14 @@ function Shell({ profile, here, onSignOut }) {
         <${Bell} here=${here} />
         <${Router}>
           <${Route} path="/panel" component=${HomeScreen} profile=${profile} subteamNames=${subteamNames} />
-          <${Route} path="/panel/islerim" component=${SoonScreen} title="İşlerim" />
-          <${Route} path="/panel/takvim" component=${SoonScreen} title="Takvim" />
+          <${Route} path="/panel/islerim" component=${MyWorkScreen} profile=${profile} subteamNames=${subteamNames} />
+          <${Route} path="/panel/islerim/yeni" component=${TaskFormScreen} profile=${profile} subteams=${subteams} />
+          <${Route} path="/panel/islerim/:id/duzenle" component=${TaskFormScreen} profile=${profile} subteams=${subteams} />
+          <${Route} path="/panel/islerim/:id" component=${TaskDetailScreen} profile=${profile} subteamNames=${subteamNames} />
+          <${Route} path="/panel/takvim" component=${CalendarScreen} profile=${profile} subteamNames=${subteamNames} />
+          <${Route} path="/panel/takvim/yeni" component=${MeetingFormScreen} profile=${profile} subteams=${subteams} />
+          <${Route} path="/panel/takvim/:id/duzenle" component=${MeetingFormScreen} profile=${profile} subteams=${subteams} />
+          <${Route} path="/panel/takvim/:id" component=${MeetingDetailScreen} profile=${profile} subteams=${subteams} subteamNames=${subteamNames} />
           <${Route} path="/panel/gelen" component=${InboxScreen} />
           <${Route} path="/panel/bekleyen" component=${SoonScreen} title="Bekleyen işler" />
           <${Route} path="/panel/diger" component=${MoreScreen} menu=${menu} onSignOut=${onSignOut} />

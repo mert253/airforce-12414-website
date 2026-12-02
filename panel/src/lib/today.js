@@ -12,7 +12,7 @@ export function nextMeeting(meetings, now) {
   return upcoming[0] || null;
 }
 
-function dueInfo(dueDate, today) {
+export function dueInfo(dueDate, today) {
   if (!dueDate) return { overdue: false, dueLabel: '' };
   const days = daysBetween(today, dueDate);
   if (days < 0) return { overdue: true, dueLabel: `Gecikti · ${-days} gün` };

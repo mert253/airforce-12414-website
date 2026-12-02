@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { statusLabel } from './tasks.js';
+import {
+  statusLabel, wouldCreateCycle, allowedStatusChanges, validateTask, canManageTask, unblockedIds, taskTabs,
+  filterByStatus,
+} from './tasks.js';
 
 test('statusLabel gives the Turkish word for every task status', () => {
   assert.equal(statusLabel('open'), 'Açık');
@@ -9,4 +12,84 @@ test('statusLabel gives the Turkish word for every task status', () => {
   assert.equal(statusLabel('review'), 'Kontrolde');
   assert.equal(statusLabel('done'), 'Tamam');
   assert.equal(statusLabel('unknown'), 'unknown');
+});
+
+const lead = { id: 'l1', grants: [], subteams: [{ slug: 'mechanical', isLead: true }] };
+const owner = { id: 'o1', grants: [], subteams: [{ slug: 'mechanical', isLead: false }] };
+const pm = { id: 'p1', grants: ['pm'], subteams: [] };
+const task = { id: 't1', subteam: 'mechanical', owner_id: 'o1', status: 'open', helper_ids: [] };
+
+test('wouldCreateCycle detects indirect loops', () => {
+  const edges = [['a', 'b'], ['b', 'c']];
+  assert.equal(wouldCreateCycle(edges, 'c', 'a'), true);
+  assert.equal(wouldCreateCycle(edges, 'a', 'c'), false);
+  assert.equal(wouldCreateCycle(edges, 'a', 'a'), true);
+  assert.equal(wouldCreateCycle([], 'a', 'b'), false);
+});
+
+test('owner cannot mark done; lead can', () => {
+  const review = { ...task, status: 'review' };
+  assert.deepEqual(allowedStatusChanges(review, owner), ['in_progress']);
+  assert.deepEqual(allowedStatusChanges(review, lead).sort(), ['done', 'in_progress']);
+  assert.deepEqual(allowedStatusChanges(review, pm).sort(), ['done', 'in_progress']);
+});
+
+test('owner follows the allowed status transitions', () => {
+  assert.deepEqual(allowedStatusChanges(task, owner), ['in_progress']);
+  assert.deepEqual(allowedStatusChanges({ ...task, status: 'in_progress' }, owner).sort(), ['review', 'waiting']);
+  assert.deepEqual(allowedStatusChanges({ ...task, status: 'waiting' }, owner), ['in_progress']);
+  assert.deepEqual(allowedStatusChanges({ ...task, status: 'done' }, owner), []);
+});
+
+test('a member who is not the owner changes nothing', () => {
+  const other = { id: 'x', grants: [], subteams: [] };
+  assert.deepEqual(allowedStatusChanges(task, other), []);
+  assert.equal(canManageTask(task, lead), true);
+  assert.equal(canManageTask(task, owner), false);
+  assert.equal(canManageTask({ ...task, subteam: 'electrical' }, lead), false);
+  assert.equal(canManageTask(task, pm), true);
+});
+
+test('validateTask requires done criteria and a waiting reason', () => {
+  const ok = { title: 'Kablo', owner_id: 'o1', subteam: 'electrical', done_criteria: 'Takıldı', status: 'open' };
+  assert.deepEqual(validateTask(ok), {});
+  const errors = validateTask({ title: ' ', owner_id: '', subteam: '', done_criteria: '' });
+  assert.deepEqual(Object.keys(errors).sort(), ['done_criteria', 'owner_id', 'subteam', 'title']);
+  assert.equal(errors.done_criteria, 'Bitti ölçütünü yazın.');
+  assert.ok(validateTask({ ...ok, status: 'waiting' }).waiting_on_subteam);
+  assert.deepEqual(validateTask({ ...ok, status: 'waiting', waiting_on_subteam: 'mechanical' }), {});
+  assert.deepEqual(validateTask({ ...ok, status: 'waiting', has_open_dependency: true }), {});
+  assert.ok(validateTask({ ...ok, evidence_url: 'javascript:alert(1)' }).evidence_url);
+  assert.deepEqual(validateTask({ ...ok, evidence_url: 'https://example.test/a' }), {});
+});
+
+test('a waiting task whose dependencies are all done is ready to start', () => {
+  const tasks = [
+    { id: 'e1', status: 'waiting' }, { id: 'e2', status: 'waiting' }, { id: 'e3', status: 'open' },
+    { id: 'm1', status: 'done' }, { id: 'm2', status: 'in_progress' },
+  ];
+  const edges = [['e1', 'm1'], ['e2', 'm1'], ['e2', 'm2'], ['e3', 'm1']];
+  assert.deepEqual([...unblockedIds(tasks, edges)], ['e1']);
+});
+
+test('taskTabs splits owned, helped and team tasks', () => {
+  const tasks = [
+    { id: 'a', subteam: 'mechanical', owner_id: 'o1', helper_ids: [] },
+    { id: 'b', subteam: 'electrical', owner_id: 'z', helper_ids: ['o1'] },
+    { id: 'c', subteam: 'mechanical', owner_id: 'z', helper_ids: [] },
+    { id: 'd', subteam: 'electrical', owner_id: 'z', helper_ids: [] },
+  ];
+  const ids = (list) => list.map((item) => item.id);
+  const asOwner = taskTabs(tasks, owner);
+  assert.deepEqual(ids(asOwner.mine), ['a']);
+  assert.deepEqual(ids(asOwner.helping), ['b']);
+  assert.equal(asOwner.team, null);
+  assert.deepEqual(ids(taskTabs(tasks, lead).team), ['a', 'c']);
+  assert.deepEqual(ids(taskTabs(tasks, pm).team), ['a', 'b', 'c', 'd']);
+});
+
+test('filterByStatus keeps one status, or everything', () => {
+  const list = [{ status: 'open' }, { status: 'done' }];
+  assert.equal(filterByStatus(list, '').length, 2);
+  assert.equal(filterByStatus(list, 'done').length, 1);
 });

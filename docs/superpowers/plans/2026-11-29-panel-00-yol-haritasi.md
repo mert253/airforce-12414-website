@@ -44,8 +44,8 @@ Plan 01 bitmeden Plan 02'ye geçilmez. Plan 02 ile Plan 01'in 8–12. görevleri
 2. **Haber adresleri:** Görünen ad **Haberler / News** olur. Adresler `/gunluk/<slug>/` ve `/en/journal/<slug>/` olarak kalır. `/haberler/` → `/gunluk/` yönlendirmeleri korunur (§6, §13).
 3. **Tek doğruluk kaynağı:** Haberler yalnız panelden gelir. `site-config.js` içindeki `news` dizisi boş kalır. İkisi birden doluysa derleme hata verir.
 4. **Panel dili:** Panel arayüzü ilk sezonda yalnız Türkçe olur. İçerik TR ve EN olarak ayrı yönetilir.
-5. **Kimlik:** Supabase Auth, **e-posta + şifre** ile çalışır (30 Kas kararı; OTP ve SMTP kullanılmaz). Şifre davet kabulünde belirlenir. Açık kayıt kapalıdır, yalnız davetle girilir. Şifre yenileme için yönetici aynı adrese yeni davet açar.
-6. **Davet:** Yönetici paneldeki davet bağlantısını kopyalar ve takımın mevcut kanalından (WhatsApp) iletir. Panel hiç e-posta göndermez. Böylece dış mesajlaşma maliyeti olmaz (§5).
+5. **Kimlik:** Supabase Auth, **e-posta + şifre** ile çalışır (30 Kas kararı; OTP ve SMTP kullanılmaz). Şifre davet kabulünde belirlenir. Açık kayıt kapalıdır. Hesabı yalnız yönetici açar ve ilk şifreyi o belirler. Şifre yenileme için yönetici `Şifre belirle` ile yeni şifre verir.
+6. **Üye ekleme:** Yönetici üyeyi panelden e-posta ve kendi belirlediği şifreyle ekler, bilgiyi takımın mevcut kanalından (WhatsApp) iletir. Davet bağlantısı kullanılmaz. Panel hiç e-posta göndermez. Böylece dış mesajlaşma maliyeti olmaz (§5).
 7. **Yetki:** Supabase RLS asıl yetki katmanıdır. Arayüzdeki gizleme yalnız kolaylık içindir. Her politika `app.is_active_member()` kontrolünden geçer. Kapatılan üyenin geçerli oturumu da veri okuyamaz.
 8. **Gizli değerler:** `SUPABASE_SECRET_KEY` ve `DEPLOY_HOOK_URL` yalnız sunucu ortamında bulunur. Tarayıcıya yalnız `VITE_` önekli değerler gider.
 9. **Saat dilimi:** Veritabanında `timestamptz` tutulur. Ekranda her zaman `Europe/Istanbul` gösterilir ve saat `16.30` biçiminde yazılır.
