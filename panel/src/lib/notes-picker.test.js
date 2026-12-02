@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  draftTitle, filterRows, pickerRows, rememberSkipped, selectableIds, takeSkipped, usageWarning, usageTitles,
+  draftTitle, filterRows, pickerRows, rememberSkipped, selectableIds, selectionSummary, takeSkipped, usageWarning, usageTitles,
 } from './notes-picker.js';
 
 const subteams = [
@@ -75,6 +75,13 @@ test('skipped notes are remembered once for the editor that opens next', () => {
   rememberSkipped(storage, 'a2', [], rows);
   assert.deepEqual(takeSkipped(storage, 'a2'), []);
   assert.deepEqual(takeSkipped(null, 'a2'), []);
+});
+
+test('selectionSummary counts usable selections and unselectable notes', () => {
+  const rows = pickerRows(notes, [], subteams);
+  assert.equal(selectionSummary(rows, []), 'Henüz not seçilmedi. 2 notta liderin dış metni olmadığı için seçilemez.');
+  assert.equal(selectionSummary(rows, ['n1', 'n2']), '1 not seçildi. 2 notta liderin dış metni olmadığı için seçilemez.');
+  assert.equal(selectionSummary(pickerRows([notes[0]], [], subteams), ['n1']), '1 not seçildi.');
 });
 
 test('draftTitle suggests the week of the newest selected note', () => {

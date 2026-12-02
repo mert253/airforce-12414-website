@@ -5,6 +5,14 @@ import { weekLabel } from './weeks.js';
 
 const blank = (text) => !text || !text.trim();
 
+// Text announced under the list: how many notes feed the draft, and how many cannot be used.
+export function selectionSummary(rows, selected) {
+  const usable = rows.filter((row) => row.hasExcerpt && selected.includes(row.noteId)).length;
+  const missing = rows.filter((row) => !row.hasExcerpt).length;
+  const main = usable === 0 ? 'Henüz not seçilmedi.' : `${usable} not seçildi.`;
+  return missing > 0 ? `${main} ${missing} notta liderin dış metni olmadığı için seçilemez.` : main;
+}
+
 // subteams: [{ slug, name }] in display order. Newest week first, then subteam order.
 export function pickerRows(notes, usages, subteams) {
   const order = new Map(subteams.map((team, index) => [team.slug, index]));

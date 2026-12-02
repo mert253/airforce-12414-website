@@ -9,7 +9,7 @@ import { useLocation } from 'preact-iso';
 import { supabase } from '../lib/supabase.js';
 import { errorText } from '../lib/directory.js';
 import { isValidSlug, slugify } from '../lib/slug.js';
-import { draftTitle, filterRows, pickerRows, rememberSkipped, selectableIds, usageTitles, usageWarning } from '../lib/notes-picker.js';
+import { draftTitle, filterRows, pickerRows, rememberSkipped, selectableIds, selectionSummary, usageTitles, usageWarning } from '../lib/notes-picker.js';
 import { recentWeeks, weekLabel } from '../lib/weeks.js';
 import { Field, FormMessage } from '../components/field.js';
 import { SelectField } from '../components/form-controls.js';
@@ -125,7 +125,7 @@ export function NotesPicker({ subteams = [] }) {
       ${rows.length === 0 && html`<p class="card-text muted" role="status">Son dört haftada not yok.</p>`}
       ${rows.length > 0 && shown.length === 0 && html`<p class="card-text muted" role="status">Bu süzgeçle eşleşen not yok.</p>`}
       <fieldset class="choice-group" aria-describedby=${errors.notes ? 'picker-notes-error' : undefined}>
-        <legend class="field-label">Notlar</legend>
+        <legend class="field-label">Liderin onayladığı dış metinler</legend>
         <ul class="row-list">
           ${shown.map((row) => {
             const warning = usageWarning(row);
@@ -133,12 +133,12 @@ export function NotesPicker({ subteams = [] }) {
             return html`
               <li class="row" key=${row.noteId}>
                 <div class="row-main">
-                  <label class="choice" for=${boxId}>
+                  <label class="choice picker-choice" for=${boxId}>
                     <input id=${boxId} type="checkbox" disabled=${!row.hasExcerpt} checked=${selected.includes(row.noteId)}
                       aria-describedby=${`${boxId}-info`} onChange=${(event) => toggle(row.noteId, event.currentTarget.checked)} />
-                    ${row.subteamName} · ${weekLabel(row.week)}
+                    <span class="picker-choice-text">${row.subteamName} · ${weekLabel(row.week)}</span>
                   </label>
-                  <p class="row-meta" id=${`${boxId}-info`}>
+                  <p class="row-meta picker-excerpt" id=${`${boxId}-info`}>
                     ${row.hasExcerpt ? row.excerpt : 'Liderin dış metni yok'}
                     ${warning && html` <span class="field-error">${warning}</span>`}
                   </p>
@@ -146,7 +146,8 @@ export function NotesPicker({ subteams = [] }) {
               </li>`;
           })}
         </ul>
-        ${errors.notes && html`<p class="field-error" id="picker-notes-error">${errors.notes}</p>`}
+        <p class="field-hint" role="status" aria-live="polite">${selectionSummary(rows, selected)}</p>
+        ${errors.notes && html`<p class="field-error" id="picker-notes-error" role="alert">${errors.notes}</p>`}
       </fieldset>
       <${Field} id="picker-title" label="Başlık" autocomplete="off" maxLength=${160} value=${title} error=${errors.title}
         onInput=${(value) => { setTitle(value); setTitleEdited(true); if (!slugEdited) setSlug(slugify(value)); }} />

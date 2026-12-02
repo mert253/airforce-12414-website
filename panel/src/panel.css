@@ -700,3 +700,20 @@ p { margin: 0; }
   .row { gap: var(--space-2); }
   .inbox-item { padding-block: var(--space-2); }
 }
+
+/* Weekly note: internal vs. leader-approved areas; week navigation; notes picker rows */
+.note-area { display: grid; gap: var(--space-2); min-width: 0; margin: 0; padding: var(--space-3); border: 1px solid var(--line-strong); border-radius: var(--radius-card); }
+.note-area-shareable { border-color: var(--gold-ink); background: var(--warn-soft); }
+.note-area-title { padding: 0 var(--space-1); font-family: var(--font-display); font-size: 1.25rem; font-weight: 700; color: var(--navy); }
+.week-nav { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-2); }
+.week-nav .button { min-height: var(--touch-min); white-space: normal; }
+.week-nav-label { margin: 0; text-align: center; overflow-wrap: anywhere; }
+@media (max-width: 560px) {
+  .week-nav { grid-template-columns: 1fr 1fr; }
+  .week-nav-label { grid-row: 1; grid-column: 1 / -1; }
+}
+.note-area textarea { overflow-wrap: anywhere; }
+.picker-choice { align-items: flex-start; min-width: 0; }
+.picker-choice input { margin-top: 12px; }
+.picker-choice-text { min-width: 0; padding-block: 10px; overflow-wrap: anywhere; font-weight: 600; }
+.picker-excerpt { padding-left: 28px; }

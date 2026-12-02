@@ -47,6 +47,7 @@ function NoteForm({ profile, subteam, subteamName, week, note }) {
   });
   const [status, setStatus] = useState('saved');
   const lead = canEditExcerpt(profile, subteam);
+  const failed = status === 'conflict' || status === 'error';
 
   useEffect(() => {
     const stop = autosave.subscribe(setStatus);
@@ -60,19 +61,25 @@ function NoteForm({ profile, subteam, subteamName, week, note }) {
 
   return html`
     <form class="card stack" aria-label=${`${subteamName} haftalık notu`} onSubmit=${(event) => { event.preventDefault(); autosave.flush(); }} noValidate>
-      <${TextAreaField} id="note-done" label="Bu hafta ne yaptık?" rows=${4} value=${form.done} onInput=${change('done')}
-        hint="Takım içinde kalır." />
-      <${TextAreaField} id="note-next" label="Sonraki adım" rows=${3} value=${form.next} onInput=${change('next')}
-        hint="Takım içinde kalır." />
-      <${TextAreaField} id="note-needs-help" label="Başka ekipten ne bekliyoruz?" rows=${3} value=${form.needs_help}
-        onInput=${change('needs_help')} hint="Takım içinde kalır." />
-      ${lead
-        ? html`<${TextAreaField} id="note-public" label="Dışarıda paylaşılabilecek kısa metin" rows=${3}
-            value=${form.public_excerpt} onInput=${change('public_excerpt')}
-            hint="Haberde bu metin kullanılabilir. İsim, iletişim bilgisi ve iç sorunlar yazmayın." />`
-        : html`<p class="field-hint">Dışarıda paylaşılabilecek kısa metni ekip lideri yazar.</p>`}
-      <p class=${`form-message ${status === 'conflict' || status === 'error' ? 'is-error' : ''}`}
-        role=${status === 'conflict' || status === 'error' ? 'alert' : 'status'}>${SAVE_TEXT[status]}</p>
+      <fieldset class="note-area note-area-internal">
+        <legend class="note-area-title">Takım içi notlar</legend>
+        <p class="field-hint">Yalnız takım üyeleri görür. Habere gitmez.</p>
+        <${TextAreaField} id="note-done" label="Bu hafta ne yaptık?" rows=${4} value=${form.done} onInput=${change('done')} />
+        <${TextAreaField} id="note-next" label="Sonraki adım" rows=${3} value=${form.next} onInput=${change('next')} />
+        <${TextAreaField} id="note-needs-help" label="Başka ekipten ne bekliyoruz?" rows=${3} value=${form.needs_help}
+          onInput=${change('needs_help')} />
+      </fieldset>
+      <fieldset class="note-area note-area-shareable">
+        <legend class="note-area-title">Liderin onayladığı dış metin</legend>
+        <p class="field-hint">Haberde yalnız bu metin kullanılabilir.</p>
+        ${lead
+          ? html`<${TextAreaField} id="note-public" label="Dışarıda paylaşılabilecek kısa metin" rows=${3}
+              value=${form.public_excerpt} onInput=${change('public_excerpt')}
+              hint="İsim, iletişim bilgisi ve iç sorunlar yazmayın." />`
+          : html`<p class="card-text">Dışarıda paylaşılabilecek kısa metni ekip lideri yazar.</p>`}
+      </fieldset>
+      <p class="form-message" role="status" aria-live="polite">${failed ? '' : SAVE_TEXT[status]}</p>
+      ${failed && html`<p class="form-message is-error" role="alert">${SAVE_TEXT[status]}</p>`}
       <div class="row-actions">
         <button type="submit" class="button button-secondary" disabled=${status === 'saving'}>Şimdi kaydet</button>
       </div>
@@ -113,9 +120,9 @@ export function WeeklyNoteScreen({ profile, subteamNames = {} }) {
         <${SelectField} id="note-subteam" label="Ekip" value=${subteam} onChange=${setSubteam}>
           ${teams.map((slug) => html`<option value=${slug}>${subteamNames[slug] || slug}</option>`)}
         <//>`}
-      <div class="row-actions" role="group" aria-label="Hafta seçimi">
+      <div class="week-nav" role="group" aria-label="Hafta seçimi">
         <button type="button" class="button button-secondary" onClick=${() => setWeek(addDays(week, -7))}>Önceki hafta</button>
-        <p class="card-text" role="status" aria-live="polite">${weekLabel(week)}${week === current ? ' · bu hafta' : ''}</p>
+        <p class="card-text week-nav-label" role="status" aria-live="polite">${weekLabel(week)}${week === current ? ' · bu hafta' : ''}</p>
         <button type="button" class="button button-secondary" disabled=${week >= current}
           onClick=${() => setWeek(addDays(week, 7))}>Sonraki hafta</button>
       </div>
