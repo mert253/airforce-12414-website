@@ -6,12 +6,19 @@ import { useEffect, useState } from 'preact/hooks';
 import { useLocation } from 'preact-iso';
 import { supabase } from '../lib/supabase.js';
 import { Field, FormMessage } from '../components/field.js';
+import { ErrorSummary, FormSection, LoadError } from '../components/form-parts.js';
 import { TextAreaField } from '../components/form-controls.js';
 import { errorText } from '../lib/directory.js';
+import { errorSummary, firstInvalidId, inviteSummary, onlyChoice, suggestEnd } from '../lib/form-helpers.js';
 import {
   canManageMeetings, isoToIstanbulInput, istanbulInputToIso, manageableSubteams, validateMeeting,
 } from '../lib/meetings.js';
 
+const FIELD_ORDER = ['title', 'date', 'start', 'end', 'location', 'subteams'];
+const FIELD_IDS = {
+  title: 'meeting-title', date: 'meeting-date', start: 'meeting-start', end: 'meeting-end', location: 'meeting-location',
+  subteams: 'meeting-subteams-first',
+};
 const EMPTY = { title: '', date: '', start: '', end: '', location: '', agenda: '', subteams: [] };
 
 export function MeetingFormScreen({ id, profile, subteams = [] }) {
@@ -21,7 +28,19 @@ export function MeetingFormScreen({ id, profile, subteams = [] }) {
   const [errors, setErrors] = useState({});
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const set = (field) => (value) => setForm((current) => ({ ...current, [field]: value }));
+  // Picking a start time proposes an end an hour later, only while the end is still empty.
+  const setStart = (value) => setForm((current) => ({ ...current, start: value, end: current.end || suggestEnd(value) }));
+
+  const teams = manageableSubteams(profile, subteams);
+  const teamKey = teams.map((team) => team.slug).join(',');
+  const wholeTeamAllowed = profile.grants.includes('pm') || profile.grants.includes('admin');
+  // A lead of one team (no whole-team invite) has nothing to choose: preselect it on a new meeting.
+  useEffect(() => {
+    if (id || wholeTeamAllowed) return;
+    setForm((current) => (current.subteams.length > 0 || !onlyChoice(teams) ? current : { ...current, subteams: [onlyChoice(teams)] }));
+  }, [id, wholeTeamAllowed, teamKey]);
 
   useEffect(() => {
     if (!id) return undefined;
@@ -40,8 +59,9 @@ export function MeetingFormScreen({ id, profile, subteams = [] }) {
         setState({ status: 'ready', cancelled: Boolean(data.cancelled_at), original: data });
       });
     return () => { stopped = true; };
-  }, [id]);
+  }, [id, attempt]);
 
+  const retry = () => { setState({ status: 'loading' }); setAttempt((count) => count + 1); };
   const heading = (title) => html`<header class="screen-heading"><h1 class="screen-title" tabindex="-1">${title}</h1></header>`;
   const title = id ? 'Toplantıyı düzenle' : 'Toplantı ekle';
   if (!canManageMeetings(profile)) {
@@ -49,11 +69,9 @@ export function MeetingFormScreen({ id, profile, subteams = [] }) {
   }
   if (state.status === 'loading') return html`${heading(title)}<p class="muted" role="status">Yükleniyor…</p>`;
   if (state.status === 'missing') return html`${heading('Toplantı bulunamadı')}<section class="card"><p class="card-text"><a href="/panel/takvim/">Takvime dön</a></p></section>`;
-  if (state.status === 'error') return html`${heading(title)}<section class="card" role="alert"><p class="card-text">Form açılamadı. Bağlantınızı kontrol edip tekrar deneyin.</p></section>`;
+  if (state.status === 'error') return html`${heading(title)}<${LoadError} onRetry=${retry} />`;
   if (state.cancelled) return html`${heading('Toplantı iptal edildi')}<section class="card"><p class="card-text">İptal edilen toplantı düzenlenemez.</p></section>`;
 
-  const teams = manageableSubteams(profile, subteams);
-  const wholeTeamAllowed = profile.grants.includes('pm') || profile.grants.includes('admin');
   const toggle = (slug, on) => set('subteams')(on ? [...form.subteams, slug] : form.subteams.filter((item) => item !== slug));
 
   async function save(event) {
@@ -61,7 +79,10 @@ export function MeetingFormScreen({ id, profile, subteams = [] }) {
     const found = validateMeeting(form, profile);
     setErrors(found);
     setError('');
-    if (Object.keys(found).length > 0) return;
+    if (Object.keys(found).length > 0) {
+      document.getElementById(firstInvalidId(found, FIELD_ORDER, FIELD_IDS))?.focus();
+      return;
+    }
     const starts = istanbulInputToIso(form.date, form.start);
     const ends = istanbulInputToIso(form.date, form.end);
     setBusy(true);
@@ -84,27 +105,35 @@ export function MeetingFormScreen({ id, profile, subteams = [] }) {
 
   return html`
     ${heading(title)}
-    <form class="card" onSubmit=${save} noValidate>
-      <p class="field-hint">Saatler İstanbul saatidir.</p>
-      <${Field} id="meeting-title" label="Başlık" value=${form.title} onInput=${set('title')} error=${errors.title} required />
-      <${Field} id="meeting-date" label="Tarih" type="date" value=${form.date} onInput=${set('date')} error=${errors.date} />
-      <${Field} id="meeting-start" label="Başlangıç" type="time" value=${form.start} onInput=${set('start')} error=${errors.start} />
-      <${Field} id="meeting-end" label="Bitiş" type="time" value=${form.end} onInput=${set('end')} error=${errors.end} />
-      <${Field} id="meeting-location" label="Yer" value=${form.location} onInput=${set('location')} error=${errors.location} />
-      <fieldset class="choice-group" aria-describedby=${errors.subteams ? 'meeting-subteams-error' : 'meeting-subteams-hint'}>
-        <legend class="field-label">Davetli ekipler</legend>
-        <div class="choice-grid">
-          ${teams.map((team) => html`
-            <label class="choice" key=${team.slug}><input type="checkbox" checked=${form.subteams.includes(team.slug)}
-              onChange=${(event) => toggle(team.slug, event.currentTarget.checked)} />${team.name}</label>`)}
+    <form class="card form-long" onSubmit=${save} noValidate>
+      <${ErrorSummary} items=${errorSummary(errors, FIELD_ORDER, FIELD_IDS)} />
+      <${FormSection} id="meeting-when" title="Ne zaman, nerede?" hint="Saatler İstanbul saatidir (UTC+3, yıl boyunca).">
+        <${Field} id="meeting-title" label="Başlık" value=${form.title} onInput=${set('title')} error=${errors.title} required />
+        <${Field} id="meeting-date" label="Tarih" type="date" value=${form.date} onInput=${set('date')} error=${errors.date} />
+        <div class="field-pair">
+          <${Field} id="meeting-start" label="Başlangıç" type="time" value=${form.start} onInput=${setStart} error=${errors.start} />
+          <${Field} id="meeting-end" label="Bitiş" type="time" value=${form.end} onInput=${set('end')} error=${errors.end} />
         </div>
-        <p class="field-hint" id="meeting-subteams-hint">${wholeTeamAllowed ? 'Hiçbiri seçilmezse tüm takım davet edilir.' : 'Yalnız lideri olduğunuz ekipleri davet edebilirsiniz.'}</p>
-        ${errors.subteams && html`<p class="field-error" id="meeting-subteams-error">${errors.subteams}</p>`}
-      </fieldset>
-      <${TextAreaField} id="meeting-agenda" label="Gündem" value=${form.agenda} onInput=${set('agenda')} rows=${4} />
-      ${id && html`<p class="field-hint">Saati ya da yeri değiştirirseniz önceki katılım yanıtları silinir ve davetlilere bildirim gider.</p>`}
+        <${Field} id="meeting-location" label="Yer" value=${form.location} onInput=${set('location')} error=${errors.location} />
+      <//>
+      <${FormSection} id="meeting-who" title="Kimler davetli?" hint="Davet edilen ekibin üyeleri bildirim alır.">
+        <fieldset class="choice-group" aria-describedby=${errors.subteams ? 'meeting-subteams-error' : 'meeting-subteams-hint'}>
+          <legend class="field-label">Davetli ekipler</legend>
+          <div class="choice-grid">
+            ${teams.map((team, index) => html`
+              <label class="choice" key=${team.slug}><input type="checkbox" id=${index === 0 ? 'meeting-subteams-first' : undefined}
+                checked=${form.subteams.includes(team.slug)}
+                onChange=${(event) => toggle(team.slug, event.currentTarget.checked)} />${team.name}</label>`)}
+          </div>
+          <p class="field-hint" id="meeting-subteams-hint">${wholeTeamAllowed ? 'Hiçbiri seçilmezse tüm takım davet edilir.' : 'Yalnız lideri olduğunuz ekipleri davet edebilirsiniz.'}</p>
+          ${errors.subteams && html`<p class="field-error" id="meeting-subteams-error">${errors.subteams}</p>`}
+        </fieldset>
+        <p class="form-scope" role="status">${inviteSummary(form.subteams, teams, wholeTeamAllowed)}</p>
+        <${TextAreaField} id="meeting-agenda" label="Gündem" value=${form.agenda} onInput=${set('agenda')} rows=${4} />
+        ${id && html`<div class="form-callout"><p>Saati ya da yeri değiştirirseniz önceki katılım yanıtları silinir ve davetlilere bildirim gider.</p></div>`}
+      <//>
       <${FormMessage} error=${error} />
-      <div class="row-actions">
+      <div class="form-actions">
         <button type="submit" class="button button-primary" disabled=${busy}>${busy ? 'Kaydediliyor…' : 'Kaydet'}</button>
         <a class="button button-ghost" href=${id ? `/panel/takvim/${id}/` : '/panel/takvim/'}>Vazgeç</a>
       </div>

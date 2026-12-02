@@ -5,11 +5,18 @@ import { useEffect, useState } from 'preact/hooks';
 import { useLocation } from 'preact-iso';
 import { supabase } from '../lib/supabase.js';
 import { Field, FormMessage } from '../components/field.js';
+import { ErrorSummary, FormSection, LoadError } from '../components/form-parts.js';
+import { errorSummary, firstInvalidId, onlyChoice } from '../lib/form-helpers.js';
 import { SelectField, TextAreaField } from '../components/form-controls.js';
 import { useDirectory, errorText } from '../lib/directory.js';
 import { manageableSubteams } from '../lib/meetings.js';
 import { canCreateTasks, canManageTask, statusLabel, validateTask, wouldCreateCycle } from '../lib/tasks.js';
 
+const FIELD_ORDER = ['title', 'subteam', 'owner_id', 'done_criteria', 'waiting_on_subteam'];
+const FIELD_IDS = {
+  title: 'task-title', subteam: 'task-subteam', owner_id: 'task-owner', done_criteria: 'task-criteria',
+  waiting_on_subteam: 'task-waiting-on',
+};
 const EMPTY = { title: '', subteam: '', owner_id: '', due_date: '', done_criteria: '', waiting_on_subteam: '' };
 
 async function loadForm(id) {
@@ -67,6 +74,7 @@ export function TaskFormScreen({ id, profile, subteams = [] }) {
   const [errors, setErrors] = useState({});
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const directory = useDirectory();
   const set = (field) => (value) => setForm((current) => ({ ...current, [field]: value }));
 
@@ -88,8 +96,17 @@ export function TaskFormScreen({ id, profile, subteams = [] }) {
         originalDeps: data.edges.filter(([from]) => from === id).map(([, to]) => to) });
     }, () => { if (!stopped) setState({ status: 'error' }); });
     return () => { stopped = true; };
-  }, [id]);
+  }, [id, attempt]);
 
+  const teams = manageableSubteams(profile, subteams);
+  const teamKey = teams.map((team) => team.slug).join(',');
+  // A lead of one team has nothing to choose: preselect it on a new task.
+  useEffect(() => {
+    if (id || state.status !== 'ready') return;
+    setForm((current) => (current.subteam ? current : { ...current, subteam: onlyChoice(teams) }));
+  }, [id, state.status, teamKey]);
+
+  const retry = () => { setState({ status: 'loading' }); setAttempt((count) => count + 1); };
   const heading = (title) => html`<header class="screen-heading"><h1 class="screen-title" tabindex="-1">${title}</h1></header>`;
   const title = id ? 'Görevi düzenle' : 'Görev ekle';
   if (!canCreateTasks(profile)) {
@@ -97,12 +114,11 @@ export function TaskFormScreen({ id, profile, subteams = [] }) {
   }
   if (state.status === 'loading') return html`${heading(title)}<p class="muted" role="status">Yükleniyor…</p>`;
   if (state.status === 'missing') return html`${heading('Görev bulunamadı')}<section class="card"><p class="card-text"><a href="/panel/islerim/">İşlerime dön</a></p></section>`;
-  if (state.status === 'error') return html`${heading(title)}<section class="card" role="alert"><p class="card-text">Form açılamadı. Bağlantınızı kontrol edip tekrar deneyin.</p></section>`;
+  if (state.status === 'error') return html`${heading(title)}<${LoadError} onRetry=${retry} />`;
   if (state.task && !canManageTask(state.task, profile)) {
     return html`${heading('Yetkiniz yok')}<section class="card"><p class="card-text">Bu görevi yalnız ekibinin lideri düzenler.</p></section>`;
   }
 
-  const teams = manageableSubteams(profile, subteams);
   const members = directory.list;
   const inTeam = (member) => (member.subteams || []).some((team) => team.slug === form.subteam);
   const teamMembers = members.filter(inTeam);
@@ -116,7 +132,10 @@ export function TaskFormScreen({ id, profile, subteams = [] }) {
     const found = validateTask({ ...form, status: taskStatus, has_open_dependency: openDependency });
     setErrors(found);
     setError('');
-    if (Object.keys(found).length > 0) return;
+    if (Object.keys(found).length > 0) {
+      document.getElementById(firstInvalidId(found, FIELD_ORDER, FIELD_IDS))?.focus();
+      return;
+    }
     setBusy(true);
     const payload = {
       title: form.title.trim(), subteam: form.subteam, owner_id: form.owner_id, due_date: form.due_date || null,
@@ -155,37 +174,49 @@ export function TaskFormScreen({ id, profile, subteams = [] }) {
 
   return html`
     ${heading(title)}
-    <form class="card" onSubmit=${save} noValidate>
-      <${Field} id="task-title" label="Başlık" value=${form.title} onInput=${set('title')} error=${errors.title} required />
-      <${SelectField} id="task-subteam" label="Ekip" value=${form.subteam} onChange=${set('subteam')} error=${errors.subteam}>
-        <option value="">Ekip seçin</option>
-        ${teams.map((team) => html`<option value=${team.slug}>${team.name}</option>`)}
+    <form class="card form-long" onSubmit=${save} noValidate>
+      <${ErrorSummary} items=${errorSummary(errors, FIELD_ORDER, FIELD_IDS)} />
+      <${FormSection} id="task-basics" title="İş ve ekip" hint="Kim, hangi ekip adına ne yapacak?">
+        <${Field} id="task-title" label="Başlık" value=${form.title} onInput=${set('title')} error=${errors.title} required />
+        <${SelectField} id="task-subteam" label="Ekip" value=${form.subteam} onChange=${set('subteam')} error=${errors.subteam}
+          hint=${teams.length === 1 ? 'Yalnız lideri olduğunuz ekip için görev ekleyebilirsiniz.' : undefined}>
+          <option value="">Ekip seçin</option>
+          ${teams.map((team) => html`<option value=${team.slug}>${team.name}</option>`)}
+        <//>
+        <${SelectField} id="task-owner" label="Sorumlu" value=${form.owner_id} onChange=${set('owner_id')} error=${errors.owner_id}
+          hint="Her görevin tek sorumlusu vardır.">
+          <option value="">Sorumlu seçin</option>
+          ${teamMembers.length > 0 && html`<optgroup label="Ekip üyeleri">${teamMembers.map(memberOption)}</optgroup>`}
+          <optgroup label="Diğer üyeler">${others.map(memberOption)}</optgroup>
+        <//>
+        <fieldset class="choice-group">
+          <legend class="field-label">Yardımcılar</legend>
+          <div class="choice-grid">
+            ${members.filter((member) => member.id !== form.owner_id).map((member) => html`
+              <label class="choice" key=${member.id}><input type="checkbox" checked=${helpers.includes(member.id)}
+                onChange=${(event) => setHelpers((current) => (event.currentTarget.checked ? [...current, member.id] : current.filter((item) => item !== member.id)))} />${member.display_name}</label>`)}
+          </div>
+        </fieldset>
       <//>
-      <${SelectField} id="task-owner" label="Sorumlu" value=${form.owner_id} onChange=${set('owner_id')} error=${errors.owner_id}
-        hint="Her görevin tek sorumlusu vardır.">
-        <option value="">Sorumlu seçin</option>
-        ${teamMembers.length > 0 && html`<optgroup label="Ekip üyeleri">${teamMembers.map(memberOption)}</optgroup>`}
-        <optgroup label="Diğer üyeler">${others.map(memberOption)}</optgroup>
-      <//>
-      <fieldset class="choice-group">
-        <legend class="field-label">Yardımcılar</legend>
-        <div class="choice-grid">
-          ${members.filter((member) => member.id !== form.owner_id).map((member) => html`
-            <label class="choice" key=${member.id}><input type="checkbox" checked=${helpers.includes(member.id)}
-              onChange=${(event) => setHelpers((current) => (event.currentTarget.checked ? [...current, member.id] : current.filter((item) => item !== member.id)))} />${member.display_name}</label>`)}
+      <${FormSection} id="task-done" title="Ne zaman biter?" hint="Hedef tarih İstanbul takvim gününe göredir.">
+        <${Field} id="task-due" label="Hedef tarih" type="date" value=${form.due_date} onInput=${set('due_date')} />
+        <${TextAreaField} id="task-criteria" label="Bitti ölçütü" value=${form.done_criteria} onInput=${set('done_criteria')}
+          error=${errors.done_criteria} hint="İş ne zaman bitmiş sayılır?" />
+        <div class="form-callout">
+          <p><strong>Tamamlandı sayılması için:</strong> sorumlu işi “Kontrolde” durumuna alır; ekip lideri ya da proje yönetimi
+            bu ölçüte bakıp “Tamam” yapar. Ölçüt yazılmadan görev kaydedilmez.</p>
         </div>
-      </fieldset>
-      <${Field} id="task-due" label="Hedef tarih" type="date" value=${form.due_date} onInput=${set('due_date')} />
-      <${TextAreaField} id="task-criteria" label="Bitti ölçütü" value=${form.done_criteria} onInput=${set('done_criteria')}
-        error=${errors.done_criteria} hint="İş ne zaman bitmiş sayılır?" />
-      <${SelectField} id="task-waiting-on" label="Bekleniyor: ekip" value=${form.waiting_on_subteam} onChange=${set('waiting_on_subteam')}
-        error=${errors.waiting_on_subteam} hint="İş başka bir ekibi bekliyorsa seçin.">
-        <option value="">Bekleyen ekip yok</option>
-        ${subteams.map((team) => html`<option value=${team.slug}>${team.name}</option>`)}
       <//>
-      <${Dependencies} id=${id} tasks=${state.tasks} edges=${state.edges} selected=${deps} onChange=${setDeps} />
+      <${FormSection} id="task-links" title="Bekleme ve bağımlılık" hint="İş başka birini bekliyorsa belirtin; yoksa bu bölümü boş bırakın.">
+        <${SelectField} id="task-waiting-on" label="Bekleniyor: ekip" value=${form.waiting_on_subteam} onChange=${set('waiting_on_subteam')}
+          error=${errors.waiting_on_subteam} hint="İş başka bir ekibi bekliyorsa seçin.">
+          <option value="">Bekleyen ekip yok</option>
+          ${subteams.map((team) => html`<option value=${team.slug}>${team.name}</option>`)}
+        <//>
+        <${Dependencies} id=${id} tasks=${state.tasks} edges=${state.edges} selected=${deps} onChange=${setDeps} />
+      <//>
       <${FormMessage} error=${error} />
-      <div class="row-actions">
+      <div class="form-actions">
         <button type="submit" class="button button-primary" disabled=${busy}>${busy ? 'Kaydediliyor…' : 'Kaydet'}</button>
         <a class="button button-ghost" href=${id ? `/panel/islerim/${id}/` : '/panel/islerim/'}>Vazgeç</a>
       </div>
