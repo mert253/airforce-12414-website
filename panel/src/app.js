@@ -74,6 +74,7 @@ function Bell({ here }) {
   const unread = useUnread(here);
   return html`
     <div class="panel-topbar">
+      <a class="panel-topbar-brand" href="/panel/">A.I.R FORCE <span class="panel-topbar-number">12414</span></a>
       <a class="bell" href="/panel/gelen/" aria-label=${`Gelen kutusu, ${bellLabel(unread)}`}
         aria-current=${here === '/panel/gelen/' ? 'page' : undefined}>
         <svg class="bell-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false">

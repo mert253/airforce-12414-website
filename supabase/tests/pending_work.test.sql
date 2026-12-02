@@ -32,6 +32,8 @@ $$;
 select tests.task('r-open', 'elektrik', 'p-euye@example.test');
 select tests.task('r-done', 'elektrik', 'p-euye@example.test', 'done');
 select tests.task('r-gone', 'elektrik', 'p-eski@example.test');
+select tests.task('r-mek', 'mekanik', 'p-muye@example.test');
+insert into public.task_dependencies (task_id, depends_on) values (tests.id('r-open'), tests.id('r-mek'));
 update public.members set status = 'inactive', deactivated_at = now() where email = 'p-eski@example.test';
 delete from public.notifications;
 
@@ -83,8 +85,12 @@ select is((select count(*)::int from public.notifications where recipient_id = t
 select tests.as_member(tests.member_id('p-pm@example.test'));
 select is((select count(*)::int from public.member_directory() where id = tests.member_id('p-eski@example.test')), 0,
   'member_directory() omits inactive members, so their open tasks show as handover');
-select is((select count(*)::int from public.cross_team_waiting), 0,
-  'cross_team_waiting is readable by pm (no waiting rows in this fixture)');
+-- seed.sql also inserts a cross-team dependency, so assert only on this fixture's own task ids.
+select results_eq(
+  $$ select task_id, blocking_task_id, reason from public.cross_team_waiting
+      where task_id in (tests.id('r-open'), tests.id('r-done'), tests.id('r-gone')) $$,
+  $$ values (tests.id('r-open'), tests.id('r-mek'), 'dependency'::text) $$,
+  'cross_team_waiting is readable by pm and lists the fixture dependency');
 
 -- a signed-out caller reads no tasks
 select tests.as_anon();

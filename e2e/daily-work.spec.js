@@ -37,11 +37,17 @@ async function memberId(db, email) {
 
 const created = { meetings: [], tasks: [] };
 let phone;
+const evidenceHits = [];
 
 test.beforeAll(async ({ browser }) => {
   phone = { member: await browser.newContext(PHONE), lead: await browser.newContext(PHONE), admin: await browser.newContext(PHONE) };
   // The evidence link points at a made-up host; answer it locally so no request leaves the machine.
-  await phone.member.route('https://example.test/**', (route) => route.fulfill({ contentType: 'text/html', body: '<h1>Deneme kanıtı</h1>' }));
+  // Exact URL only; every request that reaches it is recorded so the test can observe the navigation.
+  await phone.member.route(EVIDENCE_URL, (route) => {
+    const request = route.request();
+    evidenceHits.push({ url: request.url(), navigation: request.isNavigationRequest() });
+    return route.fulfill({ contentType: 'text/html; charset=utf-8', body: '<!doctype html><title>Deneme kanıtı</title><h1>Deneme kanıtı</h1>' });
+  });
 });
 
 test.afterAll(async () => {
@@ -102,7 +108,9 @@ test('daily work: answer a meeting, open own task, unblock, change time, cancel'
   const evidence = member.getByRole('link', { name: 'Kanıtı aç' });
   await expect(evidence).toHaveAttribute('href', EVIDENCE_URL);
   const [popup] = await Promise.all([member.waitForEvent('popup'), evidence.click()]);
-  await expect(popup.getByRole('heading', { name: 'Deneme kanıtı' })).toBeVisible();
+  // The popup must navigate to exactly the evidence URL (answered locally by the route above).
+  await expect.poll(() => evidenceHits.some((hit) => hit.url === EVIDENCE_URL && hit.navigation)).toBe(true);
+  await expect(popup).toHaveURL(EVIDENCE_URL);
   await popup.close();
   await member.goBack();
   await expect(member.getByRole('heading', { level: 1, name: 'İşlerim' })).toBeVisible();

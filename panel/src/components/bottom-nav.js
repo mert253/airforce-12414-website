@@ -10,13 +10,34 @@ export function isCurrent(item, path, moreItems = []) {
   return path.startsWith(item.path);
 }
 
+// Plain 24px line icons drawn with currentColor, so they follow the tab's state colour.
+// They are decoration only: the visible label names each link.
+const ICONS = {
+  today: 'M12 3 3 10.5V21h6v-6h6v6h6V10.5z',
+  tasks: 'M5 4h14v16H5zM9 9l2 2 4-4M9 16h6',
+  calendar: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
+  more: 'M5 12h.01M12 12h.01M19 12h.01',
+};
+
+function TabIcon({ id }) {
+  return html`
+    <svg class="bottom-nav-icon" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"
+      fill="none" stroke="currentColor" stroke-width=${id === 'more' ? 3 : 1.8} stroke-linecap="round" stroke-linejoin="round">
+      <path d=${ICONS[id] || ICONS.more} />
+    </svg>
+  `;
+}
+
 const current = (yes) => (yes ? 'page' : undefined);
 
 export function BottomNav({ menu, path }) {
   return html`
     <nav class="bottom-nav" aria-label="Alt menü">
       ${menu.tabs.map((tab) => html`
-        <a class="bottom-nav-link" href=${tab.path} aria-current=${current(isCurrent(tab, path, menu.more))}>${tab.label}</a>
+        <a class="bottom-nav-link" href=${tab.path} aria-current=${current(isCurrent(tab, path, menu.more))}>
+          <${TabIcon} id=${tab.id} />
+          <span class="bottom-nav-label">${tab.label}</span>
+        </a>
       `)}
     </nav>
   `;
