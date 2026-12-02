@@ -11,7 +11,10 @@ import { AuthLayout } from './components/auth-layout.js';
 import { BottomNav, SideNav } from './components/bottom-nav.js';
 import { LoginScreen } from './screens/login.js';
 import { HomeScreen } from './screens/home.js';
-import { MoreScreen, SoonScreen } from './screens/more.js';
+import { MoreScreen } from './screens/more.js';
+import { AnnouncementsScreen, AnnouncementFormScreen } from './screens/announcements.js';
+import { ResourcesScreen } from './screens/resources.js';
+import { BlockersScreen } from './screens/blockers.js';
 import { InboxScreen } from './screens/inbox.js';
 import { MyWorkScreen } from './screens/my-work.js';
 import { TaskFormScreen } from './screens/task-form.js';
@@ -86,6 +89,7 @@ function Shell({ profile, here, onSignOut }) {
   const subteams = useSubteams(true);
   const subteamNames = Object.fromEntries(subteams.map((item) => [item.slug, item.name]));
   const isAdmin = profile.grants.includes('admin');
+  const isPm = profile.grants.includes('pm');
   const canReadNews = ['author', 'publisher', 'media', 'mentor', 'pm'].some((grant) => profile.grants.includes(grant));
   const canWriteNews = ['author', 'publisher'].some((grant) => profile.grants.includes(grant));
   const canPublish = profile.grants.includes('publisher');
@@ -120,7 +124,10 @@ function Shell({ profile, here, onSignOut }) {
           <${Route} path="/panel/takvim/:id/duzenle" component=${MeetingFormScreen} profile=${profile} subteams=${subteams} />
           <${Route} path="/panel/takvim/:id" component=${MeetingDetailScreen} profile=${profile} subteams=${subteams} subteamNames=${subteamNames} />
           <${Route} path="/panel/gelen" component=${InboxScreen} />
-          <${Route} path="/panel/bekleyen" component=${SoonScreen} title="Bekleyen işler" />
+          <${Route} path="/panel/duyurular" component=${AnnouncementsScreen} profile=${profile} subteamNames=${subteamNames} />
+          <${Route} path="/panel/duyurular/yeni" component=${AnnouncementFormScreen} profile=${profile} subteams=${subteams} />
+          <${Route} path="/panel/kaynaklar" component=${ResourcesScreen} profile=${profile} subteams=${subteams} subteamNames=${subteamNames} />
+          <${Route} path="/panel/bekleyen" component=${isPm ? BlockersScreen : Forbidden} profile=${profile} subteamNames=${subteamNames} />
           <${Route} path="/panel/diger" component=${MoreScreen} menu=${menu} onSignOut=${onSignOut} />
           <${Route} path="/panel/haberler" component=${canReadNews ? NewsListScreen : Forbidden} profile=${profile} />
           <${Route} path="/panel/haberler/yeni" component=${canWriteNews ? NewArticleScreen : Forbidden} profile=${profile} />

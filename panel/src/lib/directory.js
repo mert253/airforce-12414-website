@@ -25,6 +25,8 @@ export function errorText(error) {
   if (/dependency_cycle/.test(text)) return 'Bu bağımlılık bir döngü oluşturur: iki iş birbirini bekleyemez.';
   if (/waiting_needs_reason/.test(text)) return 'Bekleyen işin nedeni gerekli: bekleyeceği ekibi seçin ya da bir bağımlılık ekleyin.';
   if (/meeting_cancelled/.test(text)) return 'Bu toplantı iptal edildi.';
+  if (/task_done/.test(text)) return 'Bu iş zaten tamamlanmış.';
+  if (/task_not_found/.test(text)) return 'Bu iş bulunamadı.';
   if (/field_not_allowed/.test(text)) return 'Bu alanı yalnız ekip lideri değiştirebilir.';
   if (/42501|permission denied|row-level security/.test(text)) return 'Bu işlem için yetkiniz yok.';
   return FAILED;

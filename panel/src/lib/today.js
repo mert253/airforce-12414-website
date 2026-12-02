@@ -44,6 +44,12 @@ export function activeAnnouncements(list, now) {
     .sort((a, b) => rank(a) - rank(b) || new Date(b.starts_at || 0) - new Date(a.starts_at || 0));
 }
 
+// Resources whose last check is older than `days` (or missing): they get the "Kontrol edilmeli" label.
+export function staleResources(resources, now, days = 90) {
+  const today = istanbulDate(now);
+  return resources.filter((item) => !item.last_checked_at || daysBetween(item.last_checked_at, today) > days);
+}
+
 // Cards in order. Everyone gets the meeting, their tasks (or, with none, the team's pinned
 // resources) and the announcements; a publisher, pm and subteam lead get one extra card each.
 export function homeSections(profile, { taskCount }) {

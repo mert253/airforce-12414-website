@@ -1,5 +1,7 @@
 // Task vocabulary shared by screens. Plan 02 Task 4 adds the cycle check, allowed status changes
 // and validation here; only the status words are needed so far.
+import { istanbulDate } from './format.js';
+
 const STATUS_LABELS = {
   open: 'Açık',
   in_progress: 'Çalışılıyor',
@@ -111,6 +113,52 @@ export function taskTabs(tasks, profile) {
 // Who may create tasks (the insert policy is can_manage_subteam): leads, pm and admin.
 export function canCreateTasks(profile) {
   return has(profile, 'pm') || has(profile, 'admin') || (profile.subteams || []).some((team) => team.isLead);
+}
+
+// cross_team_waiting rows -> one card per blocking task (rows that name only a team, with no
+// blocking task, are not cards). Most waiting work first, then the nearest due date.
+// `ownerNames` maps member id -> display name (from member_directory()).
+export function groupBlockers(rows, ownerNames = {}) {
+  const groups = new Map();
+  for (const row of rows) {
+    if (!row.blocking_task_id) continue;
+    if (!groups.has(row.blocking_task_id)) {
+      groups.set(row.blocking_task_id, {
+        blockingTaskId: row.blocking_task_id,
+        blockingTitle: row.blocking_title,
+        blockingSubteam: row.blocking_subteam,
+        blockingOwnerId: row.blocking_owner_id,
+        blockingOwnerName: ownerNames[row.blocking_owner_id] || '',
+        waiting: new Set(),
+        waitingSubteams: [],
+        oldestDue: null,
+      });
+    }
+    const group = groups.get(row.blocking_task_id);
+    group.waiting.add(row.task_id);
+    if (row.subteam && !group.waitingSubteams.includes(row.subteam)) group.waitingSubteams.push(row.subteam);
+    if (row.due_date && (!group.oldestDue || row.due_date < group.oldestDue)) group.oldestDue = row.due_date;
+  }
+  return [...groups.values()]
+    .map(({ waiting, ...group }) => ({ ...group, waitingCount: waiting.size }))
+    .sort((a, b) => b.waitingCount - a.waitingCount
+      || (a.oldestDue && b.oldestDue ? (a.oldestDue < b.oldestDue ? -1 : a.oldestDue > b.oldestDue ? 1 : 0) : a.oldestDue ? -1 : b.oldestDue ? 1 : 0));
+}
+
+// Unfinished tasks whose owner is not in member_directory() (that lists active members only).
+export function handoverNeeded(tasks, directory) {
+  const active = new Set(directory.map((member) => member.id));
+  return tasks.filter((task) => task.status !== 'done' && !active.has(task.owner_id));
+}
+
+// Unfinished tasks due up to this week's Sunday (Istanbul calendar), overdue ones included, earliest first.
+export function weekDeadlines(tasks, now) {
+  const today = istanbulDate(now);
+  const weekday = new Date(`${today}T00:00:00Z`).getUTCDay(); // 0 = Sunday
+  const end = new Date(Date.parse(`${today}T00:00:00Z`) + ((7 - weekday) % 7) * 86400000).toISOString().slice(0, 10);
+  return tasks
+    .filter((task) => task.status !== 'done' && task.due_date && task.due_date <= end)
+    .sort((a, b) => (a.due_date < b.due_date ? -1 : a.due_date > b.due_date ? 1 : 0));
 }
 
 export function filterByStatus(tasks, status) {

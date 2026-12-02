@@ -9,7 +9,11 @@ export function menuFor(profile) {
     { id: 'calendar', label: 'Takvim', path: '/panel/takvim/' },
     { id: 'more', label: 'Diğer', path: '/panel/diger/' },
   ];
-  const more = [];
+  const more = [
+    { id: 'announcements', label: 'Duyurular', path: '/panel/duyurular/' },
+    { id: 'resources', label: 'Kaynaklar', path: '/panel/kaynaklar/' },
+  ];
+  if (has(profile, 'pm')) more.push({ id: 'blockers', label: 'Bekleyen işler', path: '/panel/bekleyen/' });
   if (has(profile, 'author', 'publisher')) more.push({ id: 'news', label: 'Haberler', path: '/panel/haberler/' });
   if (has(profile, 'publisher')) more.push({ id: 'desk', label: 'Yayın masası', path: '/panel/yayin/' });
   if (has(profile, 'publisher', 'media', 'mentor', 'pm')) more.push({ id: 'media', label: 'Medya', path: '/panel/medya/' });
