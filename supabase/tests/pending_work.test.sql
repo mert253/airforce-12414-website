@@ -45,8 +45,8 @@ select is((select array_agg(title) from public.notifications
 select is((select count(*)::int from public.notifications where kind = 'task.reminder'
             and recipient_id <> tests.member_id('p-euye@example.test')), 0,
   'nobody else is notified');
-select is((select link from public.notifications where kind = 'task.reminder'), '/panel/islerim/',
-  'the reminder links to an existing panel screen');
+select is((select link from public.notifications where kind = 'task.reminder'),
+  '/panel/islerim/' || tests.id('r-open') || '/', 'the reminder links to the task detail');
 
 -- everyone else is refused
 select tests.as_member(tests.member_id('p-elider@example.test'));

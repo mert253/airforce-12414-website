@@ -5,7 +5,7 @@
 import { html } from 'htm/preact';
 import { useEffect, useState } from 'preact/hooks';
 import { supabase } from '../lib/supabase.js';
-import { formatIstanbul } from '../lib/format.js';
+import { formatIstanbul, istanbulDate } from '../lib/format.js';
 import { saveRsvp } from '../lib/meeting-data.js';
 import { pendingReviewCount } from '../lib/article-state.js';
 import { statusLabel } from '../lib/tasks.js';
@@ -32,7 +32,7 @@ async function loadToday(profile) {
       .neq('status', 'done').limit(500),
     supabase.from('announcements').select('id, body, importance, pinned, starts_at, ends_at').gt('ends_at', nowIso),
     supabase.from('announcement_acks').select('announcement_id').eq('member_id', profile.id),
-    supabase.from('notifications').select('kind, title, read_at').eq('kind', 'meeting.changed').is('read_at', null),
+    supabase.from('notifications').select('kind, title, link, read_at').eq('kind', 'meeting.changed').is('read_at', null),
     supabase.from('resources').select('id, title, url, kind, subteam, pinned').eq('pinned', true).order('title').limit(8),
     isPm ? supabase.from('cross_team_waiting').select('task_id, blocking_task_id') : Promise.resolve({ data: [] }),
     leadOnFriday ? supabase.from('weekly_notes').select('subteam, week_start').eq('week_start', weekStart(now)) : Promise.resolve({ data: [] }),
@@ -83,9 +83,9 @@ function MeetingCard({ profile, meetings, rsvps, notices }) {
   }
 
   return html`
-    <section class="card" aria-labelledby="today-meeting">
+    <section class="card card-next" aria-labelledby="today-meeting">
       <p class="screen-kicker">Sıradaki toplantı</p>
-      <h2 class="card-title" id="today-meeting">${formatIstanbul(meeting.starts_at, 'meeting')} · ${meeting.location}</h2>
+      <h2 class="card-title" id="today-meeting"><time datetime=${meeting.starts_at}>${formatIstanbul(meeting.starts_at, 'meeting')}</time> · ${meeting.location}</h2>
       <p class="card-text">
         ${meeting.title}
         ${changed && html` <${StatusPill} tone="warn">Saat değişti<//>`}
@@ -215,7 +215,8 @@ function ReviewCard() {
 export function HomeScreen({ profile, subteamNames = {} }) {
   const [state, setState] = useState({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
-  const today = formatIstanbul(new Date().toISOString(), 'date');
+  const nowIso = new Date().toISOString();
+  const today = formatIstanbul(nowIso, 'long');
 
   useEffect(() => {
     let stopped = false;
@@ -229,9 +230,8 @@ export function HomeScreen({ profile, subteamNames = {} }) {
 
   const heading = html`
     <header class="screen-heading">
-      <p class="screen-kicker">${today}</p>
       <h1 class="screen-title" tabindex="-1">Bugün</h1>
-      <p class="card-text muted">Merhaba, ${profile.displayName}</p>
+      <p class="card-text muted"><time datetime=${istanbulDate(nowIso)}>${today}</time> · Merhaba, ${profile.displayName}</p>
     </header>
   `;
 

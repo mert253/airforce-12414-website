@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { menuFor } from './nav.js';
+import { menuFor, groupMore } from './nav.js';
 
 const EVERYONE = ['announcements', 'resources', 'weekly'];
 
@@ -50,4 +50,22 @@ test('only pm gets Cuma kapanışı; the weekly note is for everyone', () => {
     assert.equal(menuFor({ ...base, grants }).more.some((i) => i.id === 'friday'), false);
     assert.equal(menuFor({ ...base, grants }).more.find((i) => i.id === 'weekly').path, '/panel/haftalik/');
   }
+});
+
+test('groupMore sections the links, keeps order, skips empty sections and sign-out', () => {
+  const base = { id: 'u', displayName: 'A', grants: [], subteams: [] };
+  const sum = (grants) => groupMore(menuFor({ ...base, grants }).more).map((g) => [g.label, g.items.map((i) => i.id)]);
+  assert.deepEqual(sum([]), [['Ekip çalışması', EVERYONE]]);
+  assert.deepEqual(sum(['pm']), [
+    ['Ekip çalışması', EVERYONE], ['Yönetim', ['blockers', 'friday']], ['Yayın', ['media']],
+  ]);
+  assert.deepEqual(sum(['publisher', 'admin']), [
+    ['Ekip çalışması', EVERYONE], ['Yönetim', ['members']], ['Yayın', ['news', 'desk', 'media']],
+  ]);
+  assert.equal(sum(['admin']).flatMap(([, ids]) => ids).includes('logout'), false);
+});
+
+test('groupMore keeps the fixed links and paths', () => {
+  const groups = groupMore(menuFor({ id: 'u', displayName: 'A', grants: ['pm'], subteams: [] }).more);
+  assert.deepEqual(groups[0].items.map((i) => i.path), ['/panel/duyurular/', '/panel/kaynaklar/', '/panel/haftalik/']);
 });

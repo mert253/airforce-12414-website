@@ -4,7 +4,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 \ir _helpers.psql
 
-select plan(41);
+select plan(46);
 
 -- Setup (as postgres): only the members created here count as active.
 update public.members set season = app.current_season() - 1;
@@ -84,6 +84,8 @@ select is(tests.titles('b-yuye@example.test', 'task.assigned'), array['Size bir 
   'task.assigned: the new owner is notified when the owner changes');
 select is(tests.titles('b-uye@example.test', 'task.assigned'), '{}'::text[],
   'task.assigned: the previous owner gets nothing');
+select is((select link from public.notifications where kind = 'task.assigned'),
+  '/panel/islerim/' || tests.id('t-assign') || '/', 'task.assigned: links to the task detail');
 
 select tests.as_member(tests.member_id('b-elider@example.test'));
 insert into public.tasks (title, subteam, owner_id, done_criteria)
@@ -108,6 +110,8 @@ select is(tests.titles('b-mlider@example.test', 'task.review'), array['Kontrol b
   'task.review: the person who opened the task is notified');
 select is(tests.titles('b-muye@example.test', 'task.review'), '{}'::text[],
   'task.review: the owner who sent it to review is not notified');
+select is((select link from public.notifications where kind = 'task.review'),
+  '/panel/islerim/' || tests.id('t-review') || '/', 'task.review: links to the task detail');
 
 -- ---------------------------------------------------------------------------
 -- actor is not notified of own change
@@ -129,6 +133,8 @@ update public.tasks set status = 'done' where id = tests.id('t-mek');
 select tests.as_postgres();
 select is(tests.titles('b-uye@example.test', 'task.unblocked'), array['Beklediğiniz iş tamamlandı: t-mek'],
   'task.unblocked: the owner of the dependent task is notified');
+select is((select link from public.notifications where kind = 'task.unblocked'),
+  '/panel/islerim/' || tests.id('t-ele') || '/', 'task.unblocked: links to the waiting task, not the finished one');
 select is(tests.titles('b-yuye@example.test', 'task.unblocked'), '{}'::text[],
   'task.unblocked: the owner of an already finished dependent task is not');
 select is((select status from public.tasks where id = tests.id('t-ele')), 'open',
@@ -157,6 +163,8 @@ select is(tests.titles('b-pm@example.test', 'meeting.cancelled'), '{}'::text[],
   'actor is not notified of own change: cancelling a meeting');
 select is(tests.titles('b-eski-uye@example.test', 'meeting.cancelled'), '{}'::text[],
   'meeting.cancelled: an inactive member of the subteam is not notified');
+select is((select array_agg(distinct link) from public.notifications where kind = 'meeting.cancelled'),
+  array['/panel/takvim/' || tests.id('m-ele') || '/'], 'meeting.cancelled: links to the meeting detail');
 
 select tests.as_member(tests.member_id('b-pm@example.test'));
 update public.meetings set starts_at = timestamptz '2027-01-20 13:30+00', ends_at = timestamptz '2027-01-20 15:00+00'
@@ -167,6 +175,8 @@ select is(tests.titles('b-yuye@example.test', 'meeting.changed'),
   'meeting.changed: a whole-team meeting notifies every member with the new Istanbul time');
 select is(tests.titles('b-pm@example.test', 'meeting.changed'), '{}'::text[],
   'actor is not notified of own change: changing a meeting');
+select is((select array_agg(distinct link) from public.notifications where kind = 'meeting.changed'),
+  array['/panel/takvim/' || tests.id('m-all') || '/'], 'meeting.changed: links to the meeting detail');
 
 select tests.as_member(tests.member_id('b-pm@example.test'));
 update public.meetings set location = 'Sınıf 12' where id = tests.id('m-loc');

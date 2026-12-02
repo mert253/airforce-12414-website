@@ -11,8 +11,9 @@
 --   article.review   article_versions.status -> in_review                             -> every active publisher
 --
 -- The person who made the change is never notified, and only active members of the current
--- season receive anything. `link` points to an existing panel screen; task and meeting links
--- will move to their detail screens when those exist.
+-- season receive anything. `link` opens the detail screen the recipient can already read under
+-- RLS: /panel/islerim/<task>/ (task.unblocked: the waiting task), /panel/takvim/<meeting>/ or
+-- /panel/haberler/<article>/. The panel still accepts older list links.
 
 create table public.notifications (
   id bigserial primary key,
@@ -100,22 +101,25 @@ declare
   v_dependent record;
 begin
   if tg_op = 'INSERT' or new.owner_id is distinct from old.owner_id then
-    perform app.notify(new.owner_id, 'task.assigned', 'Size bir görev atandı: ' || new.title, '/panel/islerim/');
+    perform app.notify(new.owner_id, 'task.assigned', 'Size bir görev atandı: ' || new.title,
+                       '/panel/islerim/' || new.id || '/');
   end if;
 
   if tg_op = 'UPDATE' and new.status = 'review' and old.status <> 'review' then
-    perform app.notify(new.created_by, 'task.review', 'Kontrol bekliyor: ' || new.title, '/panel/islerim/');
+    perform app.notify(new.created_by, 'task.review', 'Kontrol bekliyor: ' || new.title,
+                       '/panel/islerim/' || new.id || '/');
   end if;
 
+  -- One notice per waiting task, linking to that task (not to the one that was finished).
   if tg_op = 'UPDATE' and new.status = 'done' and old.status <> 'done' then
     for v_dependent in
-      select distinct t.owner_id
+      select t.id, t.owner_id
         from public.task_dependencies d
         join public.tasks t on t.id = d.task_id
        where d.depends_on = new.id and t.status <> 'done'
     loop
       perform app.notify(v_dependent.owner_id, 'task.unblocked',
-                         'Beklediğiniz iş tamamlandı: ' || new.title, '/panel/islerim/');
+                         'Beklediğiniz iş tamamlandı: ' || new.title, '/panel/islerim/' || v_dependent.id || '/');
     end loop;
   end if;
   return null;
@@ -130,14 +134,15 @@ language plpgsql security definer set search_path = ''
 as $$
 begin
   if new.cancelled_at is not null and old.cancelled_at is null then
-    perform app.notify_invitees(new.subteams, 'meeting.cancelled', 'Toplantı iptal: ' || new.title, '/panel/takvim/');
+    perform app.notify_invitees(new.subteams, 'meeting.cancelled', 'Toplantı iptal: ' || new.title,
+                                '/panel/takvim/' || new.id || '/');
   elsif new.cancelled_at is null
         and (new.starts_at is distinct from old.starts_at
              or new.ends_at is distinct from old.ends_at
              or new.location is distinct from old.location) then
     perform app.notify_invitees(new.subteams, 'meeting.changed',
                                 'Toplantı değişti: ' || new.title || ' · ' || app.istanbul_when(new.starts_at),
-                                '/panel/takvim/');
+                                '/panel/takvim/' || new.id || '/');
   end if;
   return null;
 end;

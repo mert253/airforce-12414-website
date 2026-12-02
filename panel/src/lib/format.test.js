@@ -2,6 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { dayMonth, daysBetween, formatIstanbul, istanbulDate } from './format.js';
 
+test('formatIstanbul long gives a human date with the weekday', () => {
+  assert.equal(formatIstanbul('2026-12-03T09:00:00Z', 'long'), '3 Aralık 2026, Perşembe');
+});
+
 test('formatIstanbul uses Istanbul time and a dot separator', () => {
   assert.equal(formatIstanbul('2026-12-02T13:30:00Z', 'meeting'), 'Çarşamba 16.30');
   assert.equal(formatIstanbul('2027-03-19T06:00:00Z', 'datetime'), '19 Mart 2027 Cuma 09.00');

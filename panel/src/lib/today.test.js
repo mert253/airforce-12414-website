@@ -157,6 +157,18 @@ test('changedMeetingIds matches unread "meeting.changed" notices to meetings by 
   assert.deepEqual([...changedMeetingIds(meetings, notes)], ['a']);
 });
 
+test('changedMeetingIds prefers the notice link, so a renamed meeting still shows as changed', () => {
+  const meetings = [
+    { id: 'm-1', title: 'Yeni ad', starts_at: '2027-01-13T13:30:00Z' },
+    { id: 'm-2', title: 'Haftalık', starts_at: '2027-01-13T13:30:00Z' },
+  ];
+  const notes = [
+    { kind: 'meeting.changed', read_at: null, title: 'Toplantı değişti: Eski ad · Çarşamba 16.30', link: '/panel/takvim/m-1/' },
+    { kind: 'meeting.changed', read_at: '2027-01-12T00:00:00Z', title: 'x', link: '/panel/takvim/m-2/' },
+  ];
+  assert.deepEqual([...changedMeetingIds(meetings, notes)], ['m-1']);
+});
+
 test('a lead whose note is missing gets the card right after the meeting', () => {
   const lead = { grants: [], subteams: [{ slug: 'mekanik', isLead: true }] };
   assert.deepEqual(homeSections(lead, { taskCount: 1, noteMissing: true }),

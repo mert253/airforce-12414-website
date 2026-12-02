@@ -28,7 +28,8 @@ begin
     raise exception 'task_done';
   end if;
   -- app.notify ignores an owner who is not an active member of this season, and the caller themself.
-  perform app.notify(v_task.owner_id, 'task.reminder', 'Hatırlatma: ' || v_task.title, '/panel/islerim/');
+  perform app.notify(v_task.owner_id, 'task.reminder', 'Hatırlatma: ' || v_task.title,
+                     '/panel/islerim/' || v_task.id || '/');
 end;
 $$;
 

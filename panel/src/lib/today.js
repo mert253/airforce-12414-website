@@ -108,13 +108,15 @@ export function blockedCount(rows) {
   return new Set(rows.map((row) => row.blocking_task_id || `waiting:${row.task_id}`)).size;
 }
 
-// Ids of meetings the member has an unread "meeting.changed" notice for. The notice text is
+// Ids of meetings the member has an unread "meeting.changed" notice for. A notice links to
+// /panel/takvim/<id>/; older rows link to the list, so those are matched by their text
 // `Toplantı değişti: <başlık> · <Gün 16.30>`, built from the same title and Istanbul time.
 export function changedMeetingIds(meetings, notifications) {
-  const unread = new Set(notifications
-    .filter((item) => item.kind === 'meeting.changed' && !item.read_at)
-    .map((item) => item.title));
+  const unread = notifications.filter((item) => item.kind === 'meeting.changed' && !item.read_at);
+  const links = new Set(unread.map((item) => item.link));
+  const titles = new Set(unread.map((item) => item.title));
   return new Set(meetings
-    .filter((meeting) => unread.has(`Toplantı değişti: ${meeting.title} · ${formatIstanbul(meeting.starts_at, 'meeting')}`))
+    .filter((meeting) => links.has(`/panel/takvim/${meeting.id}/`)
+      || titles.has(`Toplantı değişti: ${meeting.title} · ${formatIstanbul(meeting.starts_at, 'meeting')}`))
     .map((meeting) => meeting.id));
 }

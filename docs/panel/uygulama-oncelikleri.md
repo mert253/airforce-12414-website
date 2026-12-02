@@ -47,6 +47,8 @@ Ayrıntılar:
 - Boşluk: not formunda görsel yüklenmez. `media_assets` ekleme yetkisi yalnız `author`/`publisher` üyelerinde olduğundan sıradan ekip üyesi görsel kaydedemez; ayrı karar gerekir. Haftalık notlara görsel şimdilik yalnız veritabanında alan olarak durur.
 - Dış mesaj gönderilmez; bildirimler yalnız panel içidir. Plan 03 ekranları Playwright ile denenmedi (yerel Supabase gerekir).
 - Bu tablodaki "doğrulanmış" yalnız `npm test` ve yalıtılmış pgTAP (`weekly_notes`, `notifications`, `daily_work`, `pending_work`) içindir; `npm run build` ve `npm run check:build` bu geçişte çalıştırılmadı.
+- Bildirim bağlantıları artık ayrıntı ekranını açar: görev bildirimleri ve hatırlatma `/panel/islerim/<görev>/`, "Beklediğiniz iş tamamlandı" bekleyen görevi, toplantı bildirimleri `/panel/takvim/<toplantı>/`. Eski liste bağlantılı satırlar çalışmaya devam eder; Bugün'deki "değişti" işareti önce bağlantıya, yoksa metne bakar. `npm test` geçti; güncellenen `notifications` ve `pending_work` pgTAP dosyaları bu ortamda yerel veritabanı olmadığı için **çalıştırılmadı**.
+- Mobilde Tab ile ulaşılan denetim sabit alt menünün altında kalmaz (`scroll-padding-bottom`). 375 px görünüm ve ekranlar tarayıcıda denenmedi.
 
 ## Sonraki geçiş
 - [ ] Plan 04: gerçek ihtiyaca göre parça **ya da** sponsor (ikisini birden varsayma). Plan 05: önce pit/vardiya/akü ve hazır scouting aracı. P2 talep doğrulanana kadar bekler.

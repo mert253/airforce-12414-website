@@ -25,3 +25,22 @@ export function menuFor(profile) {
   more.push({ id: 'logout', label: 'Çıkış', path: null });
   return { tabs, more };
 }
+
+// Short sections for the "Diğer" list and the desktop menu. Items keep the order of `more`;
+// empty sections are left out and the sign-out entry (no path) never appears.
+const SECTION_OF = {
+  announcements: 'team', resources: 'team', weekly: 'team',
+  blockers: 'management', friday: 'management', members: 'management',
+  news: 'editorial', desk: 'editorial', media: 'editorial',
+};
+const SECTIONS = [
+  { id: 'team', label: 'Ekip çalışması' },
+  { id: 'management', label: 'Yönetim' },
+  { id: 'editorial', label: 'Yayın' },
+];
+
+export function groupMore(more) {
+  return SECTIONS
+    .map((section) => ({ ...section, items: more.filter((item) => item.path && SECTION_OF[item.id] === section.id) }))
+    .filter((section) => section.items.length > 0);
+}
