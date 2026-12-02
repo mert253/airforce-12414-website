@@ -154,4 +154,13 @@ test('daily work: answer a meeting, open own task, unblock, change time, cancel'
   await expect(member.getByText('İptal edildi · E2E deneme iptali')).toBeVisible();
   await expect(member.getByRole('button', { name: 'Katılacağım' })).toHaveCount(0);
   await noHorizontalOverflow(member);
+
+  // The Takvim list keeps the compact badge apart from the reason, which wraps as plain text.
+  await member.goto('/panel/takvim/');
+  const row = member.getByRole('listitem').filter({ hasText: meetingTitle });
+  await expect(row.getByText('İptal edildi', { exact: true })).toBeVisible();
+  await expect(row.getByText('İptal nedeni:')).toBeVisible();
+  await expect(row).toContainText('E2E deneme iptali');
+  await expect(row.locator('.cal-time')).toHaveText(/^\d{2}\.\d{2}(?:–| – \d{1,2} \p{L}+ )\d{2}\.\d{2}$/u);
+  await noHorizontalOverflow(member);
 });

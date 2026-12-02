@@ -657,6 +657,9 @@ p { margin: 0; }
 /* ---------- Daily work: tasks and calendar ---------- */
 .sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 .row-struck .row-title { text-decoration: line-through; }
+.cal-time { color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+.cal-reason { margin: 0; max-width: 60ch; font-size: var(--fs-small); line-height: 1.5; overflow-wrap: anywhere; }
+.cal-reason-label { font-weight: 600; }
 .day-heading { margin: var(--space-4) 0 var(--space-2); font-size: var(--fs-small); color: var(--muted); }
 .choice-row > .button { align-self: center; }
 

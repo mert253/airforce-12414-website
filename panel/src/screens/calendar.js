@@ -3,9 +3,8 @@
 import { html } from 'htm/preact';
 import { useEffect, useState } from 'preact/hooks';
 import { supabase } from '../lib/supabase.js';
-import { formatIstanbul } from '../lib/format.js';
 import { StatusPill } from '../components/status-pill.js';
-import { canManageMeetings, groupByDay, upcomingWithin } from '../lib/meetings.js';
+import { canManageMeetings, groupByDay, meetingTimeRange, upcomingWithin } from '../lib/meetings.js';
 import { RSVP_LABELS } from '../lib/meeting-data.js';
 
 async function loadCalendar(profile) {
@@ -60,7 +59,7 @@ export function CalendarScreen({ profile }) {
   return html`
     ${heading}
     <p class="field-hint">Saatler İstanbul saatidir.</p>
-    ${groups.length === 0 && html`<section class="card"><p class="card-text muted">Önümüzdeki 14 günde toplantı yok.</p></section>`}
+    ${groups.length === 0 && html`<section class="card" role="status"><h2 class="card-title">Önümüzdeki 14 günde toplantı yok</h2><p class="card-text muted">Planlanan toplantılar ve iptaller burada günlere göre listelenir.</p></section>`}
     ${groups.map((group) => html`
       <section aria-labelledby=${`day-${group.date}`} key=${group.date}>
         <h2 class="day-heading" id=${`day-${group.date}`}>${group.label}</h2>
@@ -72,10 +71,15 @@ export function CalendarScreen({ profile }) {
               <li class=${`row${cancelled ? ' row-struck' : ''}`} key=${meeting.id}>
                 <div class="row-main">
                   <a class="row-title" href=${`/panel/takvim/${meeting.id}/`}>${meeting.title}</a>
-                  <span class="row-meta">${formatIstanbul(meeting.starts_at, 'meeting')} · ${meeting.location}</span>
+                  <span class="row-meta">
+                    <span class="cal-time">${meetingTimeRange(meeting.starts_at, meeting.ends_at)}</span>
+                    <span aria-hidden="true"> · </span><span class="sr-only">, </span>${meeting.location}
+                  </span>
                   ${cancelled
-                    ? html`<span class="row-meta"><${StatusPill} tone="danger">İptal edildi · ${meeting.cancel_reason}<//></span>`
-                    : html`<span class="row-meta">${answer ? `Yanıtınız: ${RSVP_LABELS[answer]}` : 'Henüz yanıt vermediniz.'}</span>`}
+                    ? html`
+                      <span class="row-meta"><${StatusPill} tone="danger">İptal edildi<//></span>
+                      <p class="cal-reason"><span class="cal-reason-label">İptal nedeni:</span> ${meeting.cancel_reason}</p>`
+                    : html`<span class="row-meta"><${StatusPill} tone=${answer === 'yes' ? 'ok' : answer ? 'warn' : 'off'}>${answer ? `Yanıtınız: ${RSVP_LABELS[answer]}` : 'Yanıt bekleniyor'}<//></span>`}
                 </div>
               </li>
             `;

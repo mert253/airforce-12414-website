@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   groupByDay, rsvpSummary, attendanceDiff, upcomingWithin, istanbulInputToIso, isoToIstanbulInput,
-  validateMeeting, canManageMeetings, canManageMeeting, manageableSubteams, attendanceCandidates,
+  validateMeeting, canManageMeetings, canManageMeeting, manageableSubteams, attendanceCandidates, meetingTimeRange,
 } from './meetings.js';
 
 const now = new Date('2027-01-12T09:00:00Z'); // Tuesday 12 Jan, 12.00 Istanbul
@@ -24,6 +24,13 @@ test('a meeting at 00.30 Istanbul belongs to the next day, not the UTC day', () 
   const [group] = groupByDay([{ id: 'x', starts_at: '2027-01-12T21:30:00Z' }], now);
   assert.equal(group.date, '2027-01-13');
   assert.equal(group.label, 'Yarın');
+});
+
+test('meetingTimeRange uses Istanbul hours and names the end day only across midnight', () => {
+  assert.equal(meetingTimeRange('2027-01-12T13:30:00Z', '2027-01-12T14:30:00Z'), '16.30–17.30');
+  assert.equal(meetingTimeRange('2027-01-12T20:00:00Z', '2027-01-12T22:00:00Z'), '23.00 – 13 Ocak 01.00');
+  assert.equal(meetingTimeRange('2027-01-12T13:30:00Z', null), '16.30');
+  assert.equal(meetingTimeRange('2027-01-12T13:30:00Z', 'invalid'), '16.30');
 });
 
 test('upcomingWithin keeps the next 14 days and drops finished meetings', () => {

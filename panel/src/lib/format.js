@@ -44,6 +44,7 @@ export function formatIstanbul(iso, style) {
   const p = parts(iso);
   const time = `${p.hour}.${p.minute}`;
   const date = `${Number(p.day)} ${p.month} ${p.year}`;
+  if (style === 'time') return time;
   if (style === 'meeting') return `${p.weekday} ${time}`;
   if (style === 'date') return date;
   if (style === 'long') return `${date}, ${p.weekday}`;

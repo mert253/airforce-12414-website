@@ -1,6 +1,6 @@
 // Calendar and meeting rules. Pure functions: screens read rows under RLS and hand them here.
 // Days are Istanbul calendar days; a form time is an Istanbul time (UTC+3 all year).
-import { dayMonth, daysBetween, istanbulDate } from './format.js';
+import { dayMonth, daysBetween, formatIstanbul, istanbulDate } from './format.js';
 
 const WEEKDAYS = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'];
 const OFFSET_MS = 3 * 3600 * 1000;
@@ -22,6 +22,17 @@ export function groupByDay(meetings, now) {
     days.get(date).items.push(meeting);
   }
   return [...days.values()].sort((a, b) => (a.date < b.date ? -1 : 1));
+}
+
+// '16.30–17.30' (Istanbul). The day heading already names the date, so it is only repeated when
+// the meeting ends on a later day: '23.00 – 13 Ocak 01.00'. Without a usable end only the start shows.
+export function meetingTimeRange(startsAt, endsAt) {
+  const start = formatIstanbul(startsAt, 'time');
+  if (!endsAt || Number.isNaN(new Date(endsAt).getTime()) || new Date(endsAt) <= new Date(startsAt)) return start;
+  const end = formatIstanbul(endsAt, 'time');
+  const endDate = istanbulDate(endsAt);
+  if (endDate === istanbulDate(startsAt)) return `${start}–${end}`;
+  return `${start} – ${dayMonth(endDate)} ${end}`;
 }
 
 // Meetings that have not finished and start within the next `days` Istanbul days (today included).
