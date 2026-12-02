@@ -359,6 +359,7 @@ p { margin: 0; }
   line-height: 1.05;
 }
 .screen-title:focus { outline: none; }
+.panel-main:focus { outline: none; }
 .card {
   display: grid;
   gap: var(--space-3);

@@ -113,3 +113,30 @@ test('weekly note: week navigation goes back then forward without overflow', asy
   await expect(next).toBeDisabled();
   await noHorizontalOverflow(page);
 });
+
+// Skip link at 375×812: Tab/Enter moves real focus to the screen heading, past the sticky top bar.
+test('member: skip link focuses the screen heading, bottom nav keeps current and heading focus', async ({ page }) => {
+  await signIn(page, MEMBER);
+  await page.goto('/panel/');
+  const heading = page.getByRole('heading', { level: 1, name: 'Bugün' });
+  await expect(heading).toBeVisible();
+  await expect(page.locator('.panel-main')).not.toBeFocused();
+  await expect(heading).not.toBeFocused();
+
+  await page.keyboard.press('Tab');
+  const skip = page.getByRole('link', { name: 'İçeriğe geç' });
+  await expect(skip).toBeFocused();
+  await expect(skip).toHaveAttribute('href', '#main');
+  await page.keyboard.press('Enter');
+  await expect(heading).toBeFocused();
+  const box = await heading.boundingBox();
+  const bar = await page.locator('.panel-topbar').boundingBox();
+  expect(box.y).toBeGreaterThanOrEqual(bar.y + bar.height - 1);
+
+  const nav = page.getByRole('navigation', { name: 'Alt menü' });
+  await nav.getByRole('link', { name: 'İşlerim' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL(/\/panel\/islerim\/$/);
+  await expect(nav.getByRole('link', { name: 'İşlerim' })).toHaveAttribute('aria-current', 'page');
+  await expect(page.locator('.panel-main h1')).toBeFocused();
+});

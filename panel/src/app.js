@@ -106,15 +106,24 @@ function Shell({ profile, here, onSignOut }) {
     main.current?.querySelector('h1')?.focus();
   }, [here]);
 
+  // Keyboard activation of the skip link lands on the screen heading (or <main> itself when a
+  // screen has none), not before the top bar. Scroll clearance comes from html scroll-padding-top.
+  function skipToContent(event) {
+    const target = main.current?.querySelector('h1') || main.current;
+    if (!target) return;
+    event.preventDefault();
+    target.focus();
+  }
+
   return html`
     <div class="panel-shell">
-      <a class="skip-link" href="#main">İçeriğe geç</a>
+      <a class="skip-link" href="#main" onClick=${skipToContent}>İçeriğe geç</a>
       <aside class="panel-sidebar">
         <a class="panel-sidebar-brand" href="/panel/">A.I.R FORCE 12414</a>
         <p class="panel-sidebar-user">${profile.displayName}</p>
         <${SideNav} menu=${menu} path=${here} onSignOut=${onSignOut} />
       </aside>
-      <main class="panel-main" id="main" ref=${main}>
+      <main class="panel-main" id="main" tabindex="-1" ref=${main}>
         <${Bell} here=${here} />
         <${Router}>
           <${Route} path="/panel" component=${HomeScreen} profile=${profile} subteamNames=${subteamNames} />
