@@ -13,6 +13,7 @@ import {
   activeAnnouncements, blockedCount, changedMeetingIds, evidenceLabel, homeSections, myTaskCards, nextMeeting,
   safeHttpsUrl, waitingText,
 } from '../lib/today.js';
+import { fridayCue, isFriday, weekStart } from '../lib/weeks.js';
 import { StatusPill } from '../components/status-pill.js';
 
 const RSVP_LABELS = { yes: 'Katılacağım', no: 'Katılamayacağım', maybe: 'Belirsiz' };
@@ -21,7 +22,9 @@ const FAILED = 'İşlem tamamlanamadı. Biraz sonra tekrar deneyin.';
 async function loadToday(profile) {
   const nowIso = new Date().toISOString();
   const isPm = profile.grants.includes('pm');
-  const [meetings, rsvps, tasks, announcements, acks, changes, resources, crossTeam] = await Promise.all([
+  const now = new Date();
+  const leadOnFriday = isFriday(now) && profile.subteams.some((team) => team.isLead);
+  const [meetings, rsvps, tasks, announcements, acks, changes, resources, crossTeam, weeklyNotes] = await Promise.all([
     supabase.from('meetings').select('id, title, starts_at, ends_at, location, cancelled_at')
       .gt('ends_at', nowIso).order('starts_at').limit(10),
     supabase.from('meeting_rsvps').select('meeting_id, response').eq('member_id', profile.id),
@@ -32,6 +35,7 @@ async function loadToday(profile) {
     supabase.from('notifications').select('kind, title, read_at').eq('kind', 'meeting.changed').is('read_at', null),
     supabase.from('resources').select('id, title, url, kind, subteam, pinned').eq('pinned', true).order('title').limit(8),
     isPm ? supabase.from('cross_team_waiting').select('task_id, blocking_task_id') : Promise.resolve({ data: [] }),
+    leadOnFriday ? supabase.from('weekly_notes').select('subteam, week_start').eq('week_start', weekStart(now)) : Promise.resolve({ data: [] }),
   ]);
   const failed = [meetings, rsvps, tasks, announcements, acks, resources, crossTeam].find((result) => result.error);
   if (failed) throw failed.error;
@@ -45,6 +49,8 @@ async function loadToday(profile) {
     notices: changes.error ? [] : changes.data,
     resources: resources.data,
     crossTeam: crossTeam.data,
+    // A failed read must not claim a note is missing, so the cue is simply left out then.
+    missingNotes: weeklyNotes.error ? [] : fridayCue(profile, weeklyNotes.data, now),
   };
 }
 
@@ -256,6 +262,8 @@ export function HomeScreen({ profile, subteamNames = {} }) {
     review_queue: () => html`<${ReviewCard} />`,
     cross_team: () => html`<${CountCard} id="today-cross" href="/panel/bekleyen/" text=${`Başka ekibi durduran ${blocked} iş`} />`,
     team_waiting: () => html`<${CountCard} id="today-team" href="/panel/islerim/" text=${`Ekibinizde bekleyen ${waitingInTeams} iş`} />`,
+    note_missing: () => html`<${CountCard} id="today-note" href="/panel/haftalik/"
+      text=${`Bu haftanın notu eksik: ${data.missingNotes.map((slug) => subteamNames[slug] || slug).join(', ')}`} />`,
     my_tasks: () => html`<${TaskCards} cards=${cards} subteamNames=${subteamNames} />`,
     team_resources: () => html`<${Resources} list=${data.resources} />`,
     announcements: () => html`<${Announcements} profile=${profile} list=${announcements} acked=${data.acked} />`,
@@ -263,6 +271,6 @@ export function HomeScreen({ profile, subteamNames = {} }) {
 
   return html`
     ${heading}
-    ${homeSections(profile, { taskCount: cards.length }).map((name) => sections[name]())}
+    ${homeSections(profile, { taskCount: cards.length, noteMissing: data.missingNotes.length > 0 }).map((name) => sections[name]())}
   `;
 }

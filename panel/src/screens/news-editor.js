@@ -10,6 +10,7 @@ import {
   FIELD_LABELS, approveBlockers, missingFields, newsErrorMessage, openVersion, previewItem, shownVersion, statusLabel,
 } from '../lib/article-state.js';
 import { formatIstanbul } from '../lib/format.js';
+import { takeSkipped } from '../lib/notes-picker.js';
 import { Field, FormMessage } from '../components/field.js';
 import { StatusPill } from '../components/status-pill.js';
 import { CoverField, CoverSummary, useCover } from '../components/news-cover.js';
@@ -326,6 +327,8 @@ export function NewsEditorScreen({ params, profile }) {
   // new draft). Both tab panels stay mounted, so switching tabs never resets a draft form.
   const [generations, setGenerations] = useState({ tr: 0, en: 0 });
   const [liveFields, setLiveFields] = useState({});
+  // Notes a "Haftalık notlardan" draft left out (no outward text); read once, kept while this editor is open.
+  const [skippedNotes] = useState(() => takeSkipped(globalThis.sessionStorage, id));
 
   async function load(lang) {
     if (!UUID.test(id || '')) { setLoadError('Haber bulunamadı.'); return; }
@@ -420,6 +423,11 @@ export function NewsEditorScreen({ params, profile }) {
       <h1 class="screen-title" tabindex="-1">${heading}</h1>
       <p class="row-meta">Adres: /gunluk/${article.slug}/</p>
     </header>
+    ${skippedNotes.length > 0 && html`
+      <section class="card" role="status" aria-labelledby="skipped-notes">
+        <h2 class="card-title" id="skipped-notes">Bazı notlar taslağa alınmadı</h2>
+        <p class="card-text">Dış metni olmadığı için şu notlar kullanılmadı: ${skippedNotes.join(', ')}.</p>
+      </section>`}
     <section class="card news-article-bar">
       <${CategoryField} article=${article} canEdit=${canEditArticle}
         onSaved=${(category) => setData((value) => ({ ...value, article: { ...value.article, category } }))} />

@@ -156,3 +156,11 @@ test('changedMeetingIds matches unread "meeting.changed" notices to meetings by 
   ];
   assert.deepEqual([...changedMeetingIds(meetings, notes)], ['a']);
 });
+
+test('a lead whose note is missing gets the card right after the meeting', () => {
+  const lead = { grants: [], subteams: [{ slug: 'mekanik', isLead: true }] };
+  assert.deepEqual(homeSections(lead, { taskCount: 1, noteMissing: true }),
+    ['meeting', 'note_missing', 'team_waiting', 'my_tasks', 'announcements']);
+  assert.deepEqual(homeSections(lead, { taskCount: 1, noteMissing: false }),
+    ['meeting', 'team_waiting', 'my_tasks', 'announcements']);
+});

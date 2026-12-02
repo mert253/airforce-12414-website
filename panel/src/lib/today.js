@@ -52,9 +52,10 @@ export function staleResources(resources, now, days = 90) {
 
 // Cards in order. Everyone gets the meeting, their tasks (or, with none, the team's pinned
 // resources) and the announcements; a publisher, pm and subteam lead get one extra card each.
-export function homeSections(profile, { taskCount }) {
+export function homeSections(profile, { taskCount, noteMissing = false }) {
   const grants = profile.grants || [];
   const sections = ['meeting'];
+  if (noteMissing) sections.push('note_missing');
   if (grants.includes('publisher')) sections.push('review_queue');
   if (grants.includes('pm')) sections.push('cross_team');
   if ((profile.subteams || []).some((team) => team.isLead)) sections.push('team_waiting');

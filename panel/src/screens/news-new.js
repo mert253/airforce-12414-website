@@ -8,8 +8,9 @@ import { isValidSlug, slugify } from '../lib/slug.js';
 import { SLUG_TAKEN, newsErrorMessage } from '../lib/article-state.js';
 import { articleTemplates } from '../lib/templates.js';
 import { Field, FormMessage } from '../components/field.js';
+import { NotesPicker } from './notes-picker.js';
 
-export function NewArticleScreen({ profile }) {
+export function NewArticleScreen({ profile, subteams = [] }) {
   const { route } = useLocation();
   const [templateId, setTemplateId] = useState('bos');
   const [title, setTitle] = useState('');
@@ -18,6 +19,8 @@ export function NewArticleScreen({ profile }) {
   const [errors, setErrors] = useState({});
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
+
+  const template = articleTemplates.find((item) => item.id === templateId);
 
   function changeTitle(value) {
     setTitle(value);
@@ -34,7 +37,6 @@ export function NewArticleScreen({ profile }) {
     setError(null);
     if (Object.keys(next).length) return;
 
-    const template = articleTemplates.find((item) => item.id === templateId);
     setBusy(true);
     const created = await supabase.from('articles')
       .insert({ slug, category: template.category, created_by: profile.id }).select('id').single();
@@ -58,7 +60,7 @@ export function NewArticleScreen({ profile }) {
       <p class="screen-kicker"><a href="/panel/haberler/">Haberler</a></p>
       <h1 class="screen-title" tabindex="-1">Yeni haber</h1>
     </header>
-    <form class="card stack" aria-label="Yeni haber" onSubmit=${create} noValidate>
+    <div class="card stack" role="group" aria-label="Yeni haber">
       <fieldset class="choice-group">
         <legend class="field-label">Şablon</legend>
         <div class="choice-grid">
@@ -71,15 +73,20 @@ export function NewArticleScreen({ profile }) {
           `)}
         </div>
       </fieldset>
-      <${Field} id="news-title" label="Başlık" autocomplete="off" maxLength=${160} value=${title}
-        error=${errors.title} onInput=${changeTitle} />
-      <${Field} id="news-slug" label="Adres" autocomplete="off" maxLength=${80} value=${slug}
-        hint=${`Sitede: /gunluk/${slug || '…'}/`} error=${errors.slug}
-        onInput=${(value) => { setSlugEdited(true); setSlug(value.trim()); }} />
-      <${FormMessage} error=${error} />
-      <button type="submit" class="button button-primary news-submit" disabled=${busy} aria-busy=${busy ? 'true' : undefined}>
-        Haberi oluştur
-      </button>
-    </form>
+      ${template.fromNotes
+        ? html`<${NotesPicker} subteams=${subteams} />`
+        : html`
+          <form class="stack" aria-label="Haber bilgileri" onSubmit=${create} noValidate>
+            <${Field} id="news-title" label="Başlık" autocomplete="off" maxLength=${160} value=${title}
+              error=${errors.title} onInput=${changeTitle} />
+            <${Field} id="news-slug" label="Adres" autocomplete="off" maxLength=${80} value=${slug}
+              hint=${`Sitede: /gunluk/${slug || '…'}/`} error=${errors.slug}
+              onInput=${(value) => { setSlugEdited(true); setSlug(value.trim()); }} />
+            <${FormMessage} error=${error} />
+            <button type="submit" class="button button-primary news-submit" disabled=${busy} aria-busy=${busy ? 'true' : undefined}>
+              Haberi oluştur
+            </button>
+          </form>`}
+    </div>
   `;
 }

@@ -9,7 +9,7 @@ import { SelectField } from '../components/form-controls.js';
 import { useDirectory, nameMap, errorText } from '../lib/directory.js';
 import { dueInfo, evidenceLabel, safeHttpsUrl } from '../lib/today.js';
 import { istanbulDate } from '../lib/format.js';
-import { allowedStatusChanges, canManageTask, statusLabel, validateTask } from '../lib/tasks.js';
+import { allowedStatusChanges, canManageTask, mergedInto, statusLabel, validateTask } from '../lib/tasks.js';
 
 const STEP_LABELS = {
   in_progress: 'Çalışmaya başla',
@@ -115,7 +115,8 @@ export function TaskDetailScreen({ id, profile, subteamNames = {} }) {
   const evidenceUrl = safeHttpsUrl(task.evidence_url);
   // The owner may not edit waiting_on_subteam (only a lead does), so a reason must already exist.
   const hasReason = Boolean(task.waiting_on_subteam) || openDependency;
-  const canEditEvidence = manager || task.owner_id === profile.id;
+  const merged = mergedInto(task);
+  const canEditEvidence = !merged && (manager || task.owner_id === profile.id);
 
   async function change(status) {
     setBusy(true);
@@ -151,6 +152,11 @@ export function TaskDetailScreen({ id, profile, subteamNames = {} }) {
       ${manager && html`<a class="button button-secondary" href=${`/panel/islerim/${task.id}/duzenle/`}>Düzenle</a>`}
     </header>
     ${back}
+    ${merged && html`
+      <section class="card" aria-labelledby="task-merged">
+        <h2 class="card-title" id="task-merged">Bu görev birleştirildi</h2>
+        <p class="card-text">Aynı sorunu kaydeden başka bir görevle birleştirildi. Güncel iş orada: <a href=${`/panel/islerim/${merged}/`}>Asıl göreve git</a></p>
+      </section>`}
     <section class="card" aria-labelledby="task-info">
       <h2 class="card-title" id="task-info">Ayrıntılar</h2>
       <p class="row-meta">

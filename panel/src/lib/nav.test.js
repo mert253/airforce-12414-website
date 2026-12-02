@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { menuFor } from './nav.js';
 
-const EVERYONE = ['announcements', 'resources'];
+const EVERYONE = ['announcements', 'resources', 'weekly'];
 
 test('menuFor gives four tabs to every member and role items under Diğer', () => {
   const base = { id: 'u', displayName: 'A', grants: [], subteams: [{ slug: 'elektrik', isLead: false }] };
@@ -15,7 +15,7 @@ test('menuFor gives four tabs to every member and role items under Diğer', () =
 test('menuFor shows Medya to media, mentor and pm grants without the news items', () => {
   const base = { id: 'u', displayName: 'A', grants: [], subteams: [] };
   assert.deepEqual(menuFor({ ...base, grants: ['media'] }).more.map(i => i.id), [...EVERYONE, 'media', 'logout']);
-  assert.deepEqual(menuFor({ ...base, grants: ['pm'] }).more.map(i => i.id), [...EVERYONE, 'blockers', 'media', 'logout']);
+  assert.deepEqual(menuFor({ ...base, grants: ['pm'] }).more.map(i => i.id), [...EVERYONE, 'blockers', 'friday', 'media', 'logout']);
   assert.deepEqual(menuFor({ ...base, grants: ['mentor'] }).more.map(i => i.id), [...EVERYONE, 'media', 'logout']);
 });
 
@@ -25,6 +25,7 @@ test('menuFor tab and item paths', () => {
   assert.deepEqual(menu.more.map(i => [i.label, i.path]), [
     ['Duyurular', '/panel/duyurular/'],
     ['Kaynaklar', '/panel/kaynaklar/'],
+    ['Haftalık not', '/panel/haftalik/'],
     ['Haberler', '/panel/haberler/'],
     ['Yayın masası', '/panel/yayin/'],
     ['Medya', '/panel/medya/'],
@@ -39,4 +40,14 @@ test('only pm gets Bekleyen işler; admin alone does not', () => {
   assert.deepEqual([item.label, item.path], ['Bekleyen işler', '/panel/bekleyen/']);
   assert.equal(menuFor({ ...base, grants: ['admin'] }).more.some((i) => i.id === 'blockers'), false);
   assert.equal(menuFor(base).more.some((i) => i.id === 'blockers'), false);
+});
+
+test('only pm gets Cuma kapanışı; the weekly note is for everyone', () => {
+  const base = { id: 'u', displayName: 'A', grants: [], subteams: [] };
+  const friday = menuFor({ ...base, grants: ['pm'] }).more.find((i) => i.id === 'friday');
+  assert.deepEqual([friday.label, friday.path], ['Cuma kapanışı', '/panel/cuma/']);
+  for (const grants of [[], ['admin'], ['publisher'], ['author']]) {
+    assert.equal(menuFor({ ...base, grants }).more.some((i) => i.id === 'friday'), false);
+    assert.equal(menuFor({ ...base, grants }).more.find((i) => i.id === 'weekly').path, '/panel/haftalik/');
+  }
 });

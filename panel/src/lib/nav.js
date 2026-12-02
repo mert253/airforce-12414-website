@@ -12,8 +12,12 @@ export function menuFor(profile) {
   const more = [
     { id: 'announcements', label: 'Duyurular', path: '/panel/duyurular/' },
     { id: 'resources', label: 'Kaynaklar', path: '/panel/kaynaklar/' },
+    { id: 'weekly', label: 'Haftalık not', path: '/panel/haftalik/' },
   ];
-  if (has(profile, 'pm')) more.push({ id: 'blockers', label: 'Bekleyen işler', path: '/panel/bekleyen/' });
+  if (has(profile, 'pm')) {
+    more.push({ id: 'blockers', label: 'Bekleyen işler', path: '/panel/bekleyen/' });
+    more.push({ id: 'friday', label: 'Cuma kapanışı', path: '/panel/cuma/' });
+  }
   if (has(profile, 'author', 'publisher')) more.push({ id: 'news', label: 'Haberler', path: '/panel/haberler/' });
   if (has(profile, 'publisher')) more.push({ id: 'desk', label: 'Yayın masası', path: '/panel/yayin/' });
   if (has(profile, 'publisher', 'media', 'mentor', 'pm')) more.push({ id: 'media', label: 'Medya', path: '/panel/medya/' });

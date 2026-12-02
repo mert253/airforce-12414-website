@@ -110,6 +110,14 @@ export function taskTabs(tasks, profile) {
   };
 }
 
+// A duplicate closed by public.merge_tasks carries `merged:<canonical task id>` in evidence_url.
+// Only that exact shape on a finished task counts; any other evidence value is an ordinary link.
+const MERGED = /^merged:([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
+export function mergedInto(task) {
+  if (task.status !== 'done' || typeof task.evidence_url !== 'string') return null;
+  return MERGED.exec(task.evidence_url)?.[1] || null;
+}
+
 // Who may create tasks (the insert policy is can_manage_subteam): leads, pm and admin.
 export function canCreateTasks(profile) {
   return has(profile, 'pm') || has(profile, 'admin') || (profile.subteams || []).some((team) => team.isLead);

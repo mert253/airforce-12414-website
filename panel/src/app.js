@@ -26,6 +26,8 @@ import { MembersScreen } from './screens/members.js';
 import { MediaScreen } from './screens/media.js';
 import { NewsListScreen } from './screens/news-list.js';
 import { NewArticleScreen } from './screens/news-new.js';
+import { WeeklyNoteScreen } from './screens/weekly-note.js';
+import { FridayCloseScreen } from './screens/friday-close.js';
 import { NewsEditorScreen } from './screens/news-editor.js';
 import { NewsDeskScreen } from './screens/news-desk.js';
 
@@ -127,10 +129,12 @@ function Shell({ profile, here, onSignOut }) {
           <${Route} path="/panel/duyurular" component=${AnnouncementsScreen} profile=${profile} subteamNames=${subteamNames} />
           <${Route} path="/panel/duyurular/yeni" component=${AnnouncementFormScreen} profile=${profile} subteams=${subteams} />
           <${Route} path="/panel/kaynaklar" component=${ResourcesScreen} profile=${profile} subteams=${subteams} subteamNames=${subteamNames} />
-          <${Route} path="/panel/bekleyen" component=${isPm ? BlockersScreen : Forbidden} profile=${profile} subteamNames=${subteamNames} />
+          <${Route} path="/panel/haftalik" component=${WeeklyNoteScreen} profile=${profile} subteamNames=${subteamNames} />
+          <${Route} path="/panel/cuma" component=${isPm ? FridayCloseScreen : Forbidden} profile=${profile} subteams=${subteams} subteamNames=${subteamNames} />
+          <${Route} path="/panel/bekleyen"component=${isPm ? BlockersScreen : Forbidden} profile=${profile} subteamNames=${subteamNames} />
           <${Route} path="/panel/diger" component=${MoreScreen} menu=${menu} onSignOut=${onSignOut} />
           <${Route} path="/panel/haberler" component=${canReadNews ? NewsListScreen : Forbidden} profile=${profile} />
-          <${Route} path="/panel/haberler/yeni" component=${canWriteNews ? NewArticleScreen : Forbidden} profile=${profile} />
+          <${Route} path="/panel/haberler/yeni" component=${canWriteNews ? NewArticleScreen : Forbidden} profile=${profile} subteams=${subteams} />
           <${Route} path="/panel/haberler/:id" component=${canReadNews ? NewsEditorScreen : Forbidden} profile=${profile} />
           <${Route} path="/panel/yayin" component=${canPublish ? NewsDeskScreen : Forbidden} profile=${profile} />
           <${Route} path="/panel/medya" component=${canManageMedia ? MediaScreen : Forbidden} profile=${profile} />

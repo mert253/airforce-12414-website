@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   statusLabel, wouldCreateCycle, allowedStatusChanges, validateTask, canManageTask, unblockedIds, taskTabs,
-  filterByStatus,
+  filterByStatus, mergedInto,
 } from './tasks.js';
 
 test('statusLabel gives the Turkish word for every task status', () => {
@@ -92,4 +92,13 @@ test('filterByStatus keeps one status, or everything', () => {
   const list = [{ status: 'open' }, { status: 'done' }];
   assert.equal(filterByStatus(list, '').length, 2);
   assert.equal(filterByStatus(list, 'done').length, 1);
+});
+
+test('mergedInto points a closed duplicate to its canonical task, and only that', () => {
+  const keep = '3f2b8c1e-9a4d-4c55-8e0b-1d2a3b4c5d6e';
+  assert.equal(mergedInto({ status: 'done', evidence_url: 'merged:' + keep }), keep);
+  assert.equal(mergedInto({ status: 'open', evidence_url: 'merged:' + keep }), null);
+  assert.equal(mergedInto({ status: 'done', evidence_url: 'https://example.test/kanit' }), null);
+  assert.equal(mergedInto({ status: 'done', evidence_url: 'merged:../../panel/uyeler' }), null);
+  assert.equal(mergedInto({ status: 'done', evidence_url: null }), null);
 });
