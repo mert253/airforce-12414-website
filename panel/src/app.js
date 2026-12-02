@@ -5,11 +5,14 @@ import { LocationProvider, Route, Router, useLocation } from 'preact-iso';
 import { isConfigured, supabase } from './lib/supabase.js';
 import { signOut, reloadSession, useSession } from './lib/session.js';
 import { menuFor } from './lib/nav.js';
+import { bellLabel } from './lib/notifications.js';
+import { useUnread } from './lib/notifications-store.js';
 import { AuthLayout } from './components/auth-layout.js';
 import { BottomNav, SideNav } from './components/bottom-nav.js';
 import { LoginScreen } from './screens/login.js';
 import { HomeScreen } from './screens/home.js';
 import { MoreScreen, SoonScreen } from './screens/more.js';
+import { InboxScreen } from './screens/inbox.js';
 import { MembersScreen } from './screens/members.js';
 import { MediaScreen } from './screens/media.js';
 import { NewsListScreen } from './screens/news-list.js';
@@ -55,6 +58,23 @@ function useSubteams(enabled) {
   return subteams;
 }
 
+// Top bar: the inbox bell. The count is spoken too ("3 okunmamış bildirim"), not only drawn.
+function Bell({ here }) {
+  const unread = useUnread(here);
+  return html`
+    <div class="panel-topbar">
+      <a class="bell" href="/panel/gelen/" aria-label=${`Gelen kutusu, ${bellLabel(unread)}`}
+        aria-current=${here === '/panel/gelen/' ? 'page' : undefined}>
+        <svg class="bell-icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" focusable="false">
+          <path d="M12 3a6 6 0 0 0-6 6v3.6L4.4 16a1 1 0 0 0 .9 1.4h13.4a1 1 0 0 0 .9-1.4L18 12.6V9a6 6 0 0 0-6-6zm-2 16a2 2 0 0 0 4 0z" fill="currentColor" />
+        </svg>
+        <span class="bell-text" aria-hidden="true">Gelen kutusu</span>
+        ${unread > 0 && html`<span class="bell-count" aria-hidden="true">${unread > 99 ? '99+' : unread}</span>`}
+      </a>
+    </div>
+  `;
+}
+
 function Shell({ profile, here, onSignOut }) {
   const menu = menuFor(profile);
   const subteams = useSubteams(true);
@@ -82,10 +102,13 @@ function Shell({ profile, here, onSignOut }) {
         <${SideNav} menu=${menu} path=${here} onSignOut=${onSignOut} />
       </aside>
       <main class="panel-main" id="main" ref=${main}>
+        <${Bell} here=${here} />
         <${Router}>
           <${Route} path="/panel" component=${HomeScreen} profile=${profile} subteamNames=${subteamNames} />
           <${Route} path="/panel/islerim" component=${SoonScreen} title="İşlerim" />
           <${Route} path="/panel/takvim" component=${SoonScreen} title="Takvim" />
+          <${Route} path="/panel/gelen" component=${InboxScreen} />
+          <${Route} path="/panel/bekleyen" component=${SoonScreen} title="Bekleyen işler" />
           <${Route} path="/panel/diger" component=${MoreScreen} menu=${menu} onSignOut=${onSignOut} />
           <${Route} path="/panel/haberler" component=${canReadNews ? NewsListScreen : Forbidden} profile=${profile} />
           <${Route} path="/panel/haberler/yeni" component=${canWriteNews ? NewArticleScreen : Forbidden} profile=${profile} />
