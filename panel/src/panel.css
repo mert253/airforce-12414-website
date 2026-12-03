@@ -653,9 +653,13 @@ p { margin: 0; }
   text-decoration: none;
 }
 .inbox-item:hover { border-color: var(--gold); color: var(--ink); }
-.inbox-item.is-unread { border-left: 4px solid var(--gold); }
+.inbox-item { border-inline-start-width: 4px; }
+.inbox-item:not(.is-unread) { background: var(--silver); }
+.inbox-item.is-unread { border-inline-start-color: var(--gold); }
 .inbox-title { overflow-wrap: anywhere; }
 .inbox-item.is-unread .inbox-title { font-weight: 700; }
+.inbox-state { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--gold-ink); font-weight: 600; }
+.inbox-state::before { content: ""; inline-size: 8px; block-size: 8px; border-radius: 50%; background: currentColor; }
 .inbox-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); color: var(--muted); font-size: var(--fs-small); }
 
 /* ---------- Daily work: tasks and calendar ---------- */
@@ -733,6 +737,9 @@ p { margin: 0; }
 .today-fact-warn { border-color: var(--gold-ink); background: var(--warn-soft); }
 .today-actions { margin-top: var(--space-1); }
 .today-actions .button { min-height: var(--touch-min); display: inline-flex; align-items: center; justify-content: center; }
+.work-list > .row { border-inline-start: 4px solid transparent; padding-inline-start: var(--space-3); }
+.work-list > .row.is-overdue { border-inline-start-color: var(--danger); }
+.work-list .row-title { font-weight: 600; }
 .work-filters { display: grid; gap: var(--space-3); min-width: 0; }
 .work-tabs { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .work-tabs .button { min-height: var(--touch-min); white-space: normal; }

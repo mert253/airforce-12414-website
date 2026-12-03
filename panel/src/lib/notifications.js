@@ -24,6 +24,23 @@ export function inboxEmptyText(view, total) {
   return 'Henüz bildiriminiz yok.';
 }
 
+const KIND_LABELS = {
+  'task.assigned': 'Görev atandı',
+  'task.review': 'Görev kontrolü',
+  'task.unblocked': 'Görev başlayabilir',
+  'task.reminder': 'Görev hatırlatması',
+  'task.merged': 'Görev birleştirildi',
+  'meeting.cancelled': 'Toplantı iptal',
+  'meeting.changed': 'Toplantı değişti',
+  'article.changes': 'Haber düzeltmesi',
+  'article.review': 'Haber incelemede',
+};
+
+// Short Turkish label for a notification kind; unknown kinds get a neutral default.
+export function kindLabel(kind) {
+  return Object.hasOwn(KIND_LABELS, kind) ? KIND_LABELS[kind] : 'Bildirim';
+}
+
 export function markAllMessage(count) {
   return count > 0 ? `${count} bildirim okundu olarak işaretlendi.` : 'Okunmamış bildirim yoktu.';
 }

@@ -4,7 +4,7 @@ import { html } from 'htm/preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { supabase } from '../lib/supabase.js';
 import { formatIstanbul } from '../lib/format.js';
-import { filterInbox, inboxEmptyText, markAllMessage, safePanelLink, sortInbox, unreadCount } from '../lib/notifications.js';
+import { filterInbox, inboxEmptyText, kindLabel, markAllMessage, safePanelLink, sortInbox, unreadCount } from '../lib/notifications.js';
 import { refreshUnread } from '../lib/notifications-store.js';
 import { StatusPill } from '../components/status-pill.js';
 
@@ -102,7 +102,8 @@ export function InboxScreen() {
               onClick=${() => { if (!item.read_at) markRead(item.id); }}>
               <span class="inbox-title">${item.title}</span>
               <span class="inbox-meta">
-                ${!item.read_at && html`<${StatusPill} tone="warn">Okunmadı<//>`}
+                <${StatusPill} tone="off">${kindLabel(item.kind)}<//>
+                ${!item.read_at && html`<span class="inbox-state">Okunmadı</span>`}
                 <span>${formatIstanbul(item.created_at, 'datetime')}</span>
               </span>
             </a>

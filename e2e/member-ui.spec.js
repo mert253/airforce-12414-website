@@ -298,3 +298,59 @@ test('member: Bugün overview links on, İşlerim search finds the seeded task w
   await page.getByRole('button', { name: 'Filtreyi temizle', exact: true }).click();
   await expect(task).toBeVisible();
 });
+
+// Exercise the task filter with clearly past and future synthetic rows, never production data.
+test('member: overdue filter combines with search and resets without hiding focus', async ({ page }) => {
+  await signIn(page, MEMBER);
+  const id = await page.evaluate(() => {
+    const key = Object.keys(localStorage).find((name) => /^sb-.*-auth-token$/.test(name));
+    return key ? JSON.parse(localStorage.getItem(key)).user.id : null;
+  });
+  expect(id).toBeTruthy();
+  const task = (n, title, status, due_date) => ({
+    id: `20000000-0000-4000-8000-00000000000${n}`, title, status, due_date,
+    owner_id: id, subteam: 'mekanik', task_helpers: [],
+  });
+  await page.route('**/rest/v1/tasks*', (route) => route.fulfill({
+    json: [
+      task(1, 'Şasi denetimi', 'open', '2020-01-01'),
+      task(2, 'Şasi çizimi', 'done', '2020-01-02'),
+      task(3, 'Sensör denemesi', 'in_progress', '2099-01-01'),
+    ],
+  }));
+  await page.goto('/panel/islerim/');
+  const late = page.getByRole('button', { name: /^Gecikmiş/ });
+  await expect(late).toHaveText('Gecikmiş (1)');
+  await late.click();
+  await expect(late).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('link', { name: 'Şasi denetimi' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Sensör denemesi' })).toHaveCount(0);
+  await page.getByLabel('Başlıkta ara').fill('sensör');
+  await expect(late).toHaveText('Gecikmiş (0)');
+  await expect(page.getByRole('link', { name: 'Şasi denetimi' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Filtreyi temizle', exact: true }).click();
+  await expect(late).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByRole('link', { name: 'Sensör denemesi' })).toBeVisible();
+  await expect(page.getByLabel('Başlıkta ara')).toBeFocused();
+  await page.setViewportSize({ width: 320, height: 700 });
+  await noHorizontalOverflow(page);
+});
+
+test('member: inbox names notification types without relying on the unread color', async ({ page }) => {
+  await signIn(page, MEMBER);
+  await page.route('**/rest/v1/notifications*', (route) => {
+    const request = route.request();
+    if (request.method() !== 'GET' || new URL(request.url()).searchParams.get('order') !== 'id.desc') return route.continue();
+    return route.fulfill({ json: [
+      { id: 901, kind: 'meeting.changed', title: 'Cumartesi provası', link: '/panel/takvim/', read_at: null, created_at: '2026-12-02T12:00:00Z' },
+      { id: 902, kind: 'task.reminder', title: 'Montaj kontrolü', link: '/panel/islerim/', read_at: '2026-12-02T13:00:00Z', created_at: '2026-12-02T12:00:00Z' },
+    ] });
+  });
+  await page.goto('/panel/gelen/');
+  const meeting = page.getByRole('link', { name: /Cumartesi provası/ });
+  await expect(meeting.getByText('Toplantı değişti', { exact: true })).toBeVisible();
+  await expect(meeting.getByText('Okunmadı', { exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: /Montaj kontrolü/ }).getByText('Görev hatırlatması', { exact: true })).toBeVisible();
+  await expect(meeting).toHaveAttribute('href', '/panel/takvim/');
+  await noHorizontalOverflow(page);
+});

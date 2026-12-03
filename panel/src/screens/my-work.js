@@ -10,7 +10,7 @@ import { useDirectory, nameMap, errorText } from '../lib/directory.js';
 import { dueInfo } from '../lib/today.js';
 import { istanbulDate } from '../lib/format.js';
 import {
-  STATUSES, canCreateTasks, canManageTask, selectTasks, statusLabel, taskTabs, unblockedIds,
+  STATUSES, canCreateTasks, canManageTask, overdueCount, selectTasks, statusLabel, taskTabs, unblockedIds,
 } from '../lib/tasks.js';
 
 const TAB_LABELS = { mine: 'Bana atanan', helping: 'Yardım ettiğim', team: 'Ekibim' };
@@ -36,6 +36,7 @@ export function MyWorkScreen({ profile, subteamNames = {} }) {
   const [tab, setTab] = useState('mine');
   const [filter, setFilter] = useState('active');
   const [query, setQuery] = useState('');
+  const [overdueOnly, setOverdueOnly] = useState(false);
   const searchRef = useRef(null);
   const [message, setMessage] = useState('');
   const directory = useDirectory();
@@ -83,9 +84,11 @@ export function MyWorkScreen({ profile, subteamNames = {} }) {
   const current = tabs[tab] ? tab : 'mine';
   const today = istanbulDate(new Date());
   const ready = unblockedIds(state.tasks, state.edges);
-  const list = selectTasks(state.tasks, profile, { tab: current, status: filter, query });
-  const filtered = query.trim() !== '' || filter !== 'active';
-  const clear = () => { setQuery(''); setFilter('active'); searchRef.current?.focus(); };
+  const options = { tab: current, status: filter, query };
+  const list = selectTasks(state.tasks, profile, { ...options, overdueToday: overdueOnly ? today : '' });
+  const lateCount = overdueOnly ? list.length : overdueCount(list, today);
+  const filtered = query.trim() !== '' || filter !== 'active' || overdueOnly;
+  const clear = () => { setQuery(''); setFilter('active'); setOverdueOnly(false); searchRef.current?.focus(); };
 
   return html`
     ${heading}
@@ -109,6 +112,8 @@ export function MyWorkScreen({ profile, subteamNames = {} }) {
         <//>
       </div>
       <div class="work-filter-foot">
+        <button type="button" class=${`button ${overdueOnly ? 'button-primary' : 'button-secondary'}`}
+          aria-pressed=${overdueOnly} onClick=${() => setOverdueOnly((value) => !value)}>Gecikmiş (${lateCount})</button>
         <p class="card-text muted work-count" role="status">${list.length} iş listeleniyor</p>
         ${filtered && html`<button type="button" class="button button-secondary" onClick=${clear}>Filtreyi temizle</button>`}
       </div>
@@ -119,7 +124,7 @@ export function MyWorkScreen({ profile, subteamNames = {} }) {
         ? html`
           <div class="work-empty">
             <p class="card-text muted">${tabs[current].length > 0
-              ? 'Aramanıza ve seçili duruma uyan iş yok. Aramayı kısaltın ya da filtreyi temizleyin.'
+              ? overdueOnly ? 'Seçili filtrelere uyan gecikmiş iş yok.' : 'Aramanıza ve seçili duruma uyan iş yok. Aramayı kısaltın ya da filtreyi temizleyin.'
               : current === 'mine' ? 'Size atanmış iş yok.' : 'Bu listede iş yok.'}</p>
             ${filter !== '' && query.trim() === '' && tabs[current].length > 0 && html`
               <button type="button" class="button button-secondary" onClick=${() => setFilter('')}>Tüm durumları göster</button>`}
@@ -127,11 +132,11 @@ export function MyWorkScreen({ profile, subteamNames = {} }) {
               <button type="button" class="button button-secondary" onClick=${() => setTab('mine')}>Bana atanan işlere dön</button>`}
           </div>`
         : html`
-          <ul class="row-list">
+          <ul class="row-list work-list">
             ${list.map((task) => {
               const due = task.status === 'done' ? { overdue: false, dueLabel: '' } : dueInfo(task.due_date, today);
               return html`
-                <li class="row" key=${task.id}>
+                <li class=${`row${due.overdue ? ' is-overdue' : ''}`} key=${task.id}>
                   <div class="row-main">
                     <a class="row-title" href=${`/panel/islerim/${task.id}/`}>${task.title}</a>
                     <span class="row-meta">

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   statusLabel, wouldCreateCycle, allowedStatusChanges, validateTask, canManageTask, unblockedIds, taskTabs,
-  filterByStatus, mergedInto, selectTasks,
+  filterByStatus, mergedInto, selectTasks, isOverdueOpen, overdueCount,
 } from './tasks.js';
 
 test('statusLabel gives the Turkish word for every task status', () => {
@@ -115,4 +115,21 @@ test('selectTasks combines tab, status and Turkish title search in deadline orde
   assert.deepEqual(selectTasks(tasks, me, { status: '', query: 'İŞ' }).map((t) => t.id), ['d']);
   assert.deepEqual(selectTasks(tasks, me, { tab: 'team' }).map((t) => t.id), ['c', 'b', 'a']);
   assert.deepEqual(selectTasks(tasks, me, { query: 'yok' }), []);
+});
+
+test('overdue filter skips done, undated and due-today tasks and combines with search', () => {
+  const me = { id: 'u1', grants: [], subteams: [] };
+  const t = (id, title, status, due_date) => ({ id, title, status, due_date, owner_id: 'u1', helper_ids: [] });
+  const tasks = [
+    t('1', 'Kanat çizimi', 'open', '2027-01-09'), t('2', 'Kanat testi', 'done', '2027-01-01'),
+    t('3', 'Bugün biter', 'open', '2027-01-10'), t('4', 'Tarihsiz', 'open', null), t('5', 'Gövde', 'open', '2027-01-02'),
+  ];
+  assert.equal(isOverdueOpen(tasks[0], '2027-01-10'), true);
+  assert.equal(isOverdueOpen(tasks[1], '2027-01-10'), false);
+  assert.equal(isOverdueOpen(tasks[2], '2027-01-10'), false);
+  assert.equal(isOverdueOpen(tasks[3], '2027-01-10'), false);
+  assert.equal(overdueCount(tasks, '2027-01-10'), 2);
+  const ids = (opts) => selectTasks(tasks, me, opts).map((x) => x.id);
+  assert.deepEqual(ids({ overdueToday: '2027-01-10' }), ['5', '1']);
+  assert.deepEqual(ids({ overdueToday: '2027-01-10', query: 'kanat' }), ['1']);
 });
