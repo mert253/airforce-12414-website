@@ -12,6 +12,8 @@ Bu belge, `7007ce3` sürümünden sonra yapılması gereken her şeyi tek yerde 
 
 ## 1. Hemen (kullanıcı tarafı)
 
+Kısa saha provası için: [pilot-kontrolu.md](pilot-kontrolu.md).
+
 1. Staging'deki geçici yönetici şifresi sohbette göründü: **Şifre belirle** ile değiştir.
 2. Deneme üyesi ekle, o üyeyle giriş yap, yetkilerin doğru göründüğünü kontrol et.
 3. Deneme haberi yaz; önizlemeyi ve yayın masasını dene.

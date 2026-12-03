@@ -13,6 +13,9 @@ Kaynaklar: ürün planı ([takim-paneli-plani.md](takim-paneli-plani.md)), durum
 - Sitede çalışan sayfalar ve yeni bağlantıların uçları korunur.
 
 ## P0 — günlük iş (Plan 02)
+
+Staging ön kontrol listesi: [pilot-kontrolu.md](pilot-kontrolu.md).
+
 | Görev | Doğrulanmış kod | Gerçek pilot | Barındırma |
 | --- | --- | --- | --- |
 | 2 Bildirim / gelen kutusu | [x] | [ ] bekliyor | [ ] bekliyor |
@@ -21,7 +24,7 @@ Kaynaklar: ürün planı ([takim-paneli-plani.md](takim-paneli-plani.md)), durum
 | 5 Takvim, toplantı, katılım, karar | [x] | [ ] bekliyor | [ ] bekliyor |
 | 6 Duyurular, kritik okundu onayı, kaynak rafı | [x] | [ ] bekliyor | [ ] bekliyor |
 | 7 Bekleyen işler (yalnız pm), devir, hafta teslimleri, hatırlatma | [x] | [ ] bekliyor | [ ] bekliyor |
-| 8 Playwright senaryosu (`e2e/daily-work.spec.js`) | [x] yazıldı, sözdizimi denetlendi; **çalıştırılmadı** (yerel Supabase gerekir) | [ ] yapılmadı | — |
+| 8 Playwright senaryosu (`e2e/daily-work.spec.js`) | [x] [375 px GitHub testi geçti](https://github.com/mert253/airforce-12414-website/actions/runs/47004169707) | [ ] yapılmadı | — |
 
 Ayrıntılar:
 - Görev 6: duyuru formu ekip kapsamıyla sınırlı (lider yalnız kendi ekibine; tüm takım pm/admin). Kritik duyuruda okuyan sayısı ve isim listesi yalnız yöneten kişiye. Kaynak rafı: ekip filtresi, sabitler üstte, sahibi, türü, son kontrol, 90 günden eski için `Kontrol edilmeli`, yalnız `https://`.
@@ -37,7 +40,7 @@ Ayrıntılar:
 | Görev | Doğrulanmış kod | Gerçek pilot | Barındırma |
 | --- | --- | --- | --- |
 | 1 Haftalık not şeması, `create_article_from_notes` | [x] pgTAP: `weekly_notes.test.sql` | [ ] bekliyor | [ ] bekliyor |
-| 2 Not formu, hafta sınırı, Cuma kapanışı, görev birleştirme (`merge_tasks`) | [x] SQL ve `weeks`/`nav`/`today`/`tasks` testleri; ekranlar tarayıcıda **denenmedi** | [ ] bekliyor | [ ] bekliyor |
+| 2 Not formu, hafta sınırı, Cuma kapanışı, görev birleştirme (`merge_tasks`) | [x] SQL ve uygulama testleri; haftalık not ekranında üye/lider ve mobil hafta geçişi Chromium’da geçti | [ ] bekliyor | [ ] bekliyor |
 | 3 "Haftalık notlardan" seçici ve gerçek taslak | [x] `notes-picker` testleri ve SQL; ekran tarayıcıda **denenmedi** | [ ] bekliyor | [ ] bekliyor |
 | 4 İki haftalık kullanım kabulü | — | [ ] yapılmadı | — |
 
@@ -45,10 +48,10 @@ Ayrıntılar:
 - Taslağa yalnız `public_excerpt` ve `approved_external` + herkese açık yolu olan görsel geçer; iç alanlar (`done`, `next`, `needs_help`) seçicide hiç yüklenmez. Dış metni boş notlar atlanır ve editörün üstünde bildirilir; daha önce kullanılan not uyarı verir ama engellenmez.
 - `public.merge_tasks(keep, drop)` yalnız pm içindir ve yalnız aynı ekibin açık görevlerini birleştirir. Bağımlılıklar ve yardımcılar tek işlemde `keep` görevine geçer, döngü ya da kendine bağlantı oluşmaz, kopya `done` olur ve `merged:<keep>` işaretini alır (istemci bu işareti yazamaz; sıradan kanıt bağlantıları korunur).
 - Boşluk: not formunda görsel yüklenmez. `media_assets` ekleme yetkisi yalnız `author`/`publisher` üyelerinde olduğundan sıradan ekip üyesi görsel kaydedemez; ayrı karar gerekir. Haftalık notlara görsel şimdilik yalnız veritabanında alan olarak durur.
-- Dış mesaj gönderilmez; bildirimler yalnız panel içidir. Plan 03 ekranları Playwright ile denenmedi (yerel Supabase gerekir).
+- Dış mesaj gönderilmez; bildirimler yalnız panel içidir. Haftalık not ekranı Playwright ile sınandı; Cuma kapanışı ve haber seçicisi için aynı kapsamda uçtan uca prova kaydı yok.
 - Bu tablodaki "doğrulanmış" yalnız `npm test` ve yalıtılmış pgTAP (`weekly_notes`, `notifications`, `daily_work`, `pending_work`) içindir; `npm run build` ve `npm run check:build` bu geçişte çalıştırılmadı.
 - Bildirim bağlantıları artık ayrıntı ekranını açar: görev bildirimleri ve hatırlatma `/panel/islerim/<görev>/`, "Beklediğiniz iş tamamlandı" bekleyen görevi, toplantı bildirimleri `/panel/takvim/<toplantı>/`. Eski liste bağlantılı satırlar çalışmaya devam eder; Bugün'deki "değişti" işareti önce bağlantıya, yoksa metne bakar. `npm test` geçti; güncellenen `notifications` ve `pending_work` pgTAP dosyaları bu ortamda yerel veritabanı olmadığı için **çalıştırılmadı**.
-- Mobilde Tab ile ulaşılan denetim sabit alt menünün altında kalmaz (`scroll-padding-bottom`). 375 px görünüm ve ekranlar tarayıcıda denenmedi.
+- Mobilde Tab ile ulaşılan denetim sabit alt menünün altında kalmaz (`scroll-padding-bottom`). 375 px klavye ile içeriğe ve alt menüden İşlerim ekranına geçiş Chromium’da doğrulandı.
 
 ## Sonraki geçiş
 - [ ] Plan 04: gerçek ihtiyaca göre parça **ya da** sponsor (ikisini birden varsayma). Plan 05: önce pit/vardiya/akü ve hazır scouting aracı. P2 talep doğrulanana kadar bekler.
