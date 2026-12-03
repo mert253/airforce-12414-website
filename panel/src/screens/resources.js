@@ -32,7 +32,10 @@ function AddForm({ profile, subteams, onAdded }) {
     const found = validateResource(form);
     setErrors(found);
     setError('');
-    if (Object.keys(found).length > 0) return;
+    if (Object.keys(found).length > 0) {
+      document.getElementById(found.title ? 'res-title' : 'res-url')?.focus();
+      return;
+    }
     setBusy(true);
     const { data, error: insertError } = await supabase.from('resources').insert({
       title: form.title.trim(), url: form.url.trim(), subteam: form.subteam || null, kind: form.kind,
@@ -110,6 +113,11 @@ export function ResourcesScreen({ profile, subteams = [], subteamNames = {} }) {
   const now = new Date();
   const stale = new Set(staleResources(state.list, now).map((item) => item.id));
   const shown = filterResources(state.list, team);
+
+  function clearTeamFilter() {
+    setTeam('');
+    document.getElementById('res-filter')?.focus();
+  }
   return html`
     ${heading}
     <${SelectField} id="res-filter" label="Ekip filtresi" value=${team} onChange=${setTeam}>
@@ -117,7 +125,13 @@ export function ResourcesScreen({ profile, subteams = [], subteamNames = {} }) {
       <option value="ortak">Ortak</option>
       ${subteams.map((item) => html`<option value=${item.slug} key=${item.slug}>${item.name}</option>`)}
     <//>
-    ${shown.length === 0 && html`<section class="card"><p class="card-text muted">Bu filtrede kaynak yok.</p></section>`}
+    ${shown.length === 0 && state.list.length === 0 && html`
+      <section class="card"><p class="card-text muted">Henüz kaynak eklenmemiş. Aşağıdaki "Kaynak ekle" bölümünden ilk bağlantıyı ekleyebilirsiniz.</p></section>`}
+    ${shown.length === 0 && state.list.length > 0 && html`
+      <section class="card">
+        <p class="card-text muted" role="status">Seçtiğiniz filtreye uygun kaynak yok. Hepsini görmek için filtreyi temizleyin.</p>
+        <button type="button" class="button button-secondary" onClick=${clearTeamFilter}>Filtreyi temizle</button>
+      </section>`}
     ${shown.length > 0 && html`
       <ul class="row-list card">
         ${shown.map((item) => html`

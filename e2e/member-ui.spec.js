@@ -158,3 +158,26 @@ test('member: skip link focuses the screen heading, bottom nav keeps current and
   await expect(nav.getByRole('link', { name: 'İşlerim' })).toHaveAttribute('aria-current', 'page');
   await expect(page.locator('.panel-main h1')).toBeFocused();
 });
+
+// Kaynaklar at 375×812. Admin seed; invalid submits stop at validation, nothing is saved.
+test('admin: resource form has visible labels and focuses the first invalid field', async ({ page }) => {
+  await signIn(page, ADMIN);
+  await page.goto('/panel/kaynaklar/');
+  await expect(page.getByRole('heading', { level: 1, name: 'Kaynaklar' })).toBeVisible();
+  await page.getByText('Kaynak ekle', { exact: true }).click();
+  const name = page.getByLabel('Ad', { exact: true });
+  const url = page.getByLabel('Bağlantı');
+  await expect(name).toBeVisible();
+  await expect(url).toBeVisible();
+
+  await page.getByRole('button', { name: 'Ekle' }).click();
+  await expect(name).toBeFocused();
+  await expect(name).toHaveAttribute('aria-invalid', 'true');
+
+  await name.fill('Deneme');
+  await url.fill('http://example.test/x');
+  await page.getByRole('button', { name: 'Ekle' }).click();
+  await expect(url).toBeFocused();
+  await expect(page.getByText('Bağlantı https:// ile başlamalı.')).toBeVisible();
+  await noHorizontalOverflow(page);
+});
