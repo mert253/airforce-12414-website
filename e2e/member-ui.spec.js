@@ -1,5 +1,4 @@
-// Login screen and the task/meeting forms at 375×812. Local seed admin only (supabase/seed.sql);
-// nothing is saved: every scenario stops at validation.
+// Panel UI smoke tests using existing local seed accounts. Form scenarios stop at validation.
 import { test, expect } from '@playwright/test';
 import { ADMIN, DEV_PASSWORD, noHorizontalOverflow, signIn } from './helpers.js';
 
@@ -233,5 +232,28 @@ test('admin: resource form has visible labels and focuses the first invalid fiel
   await page.getByRole('button', { name: 'Ekle' }).click();
   await expect(url).toBeFocused();
   await expect(page.getByText('Bağlantı https:// ile başlamalı.')).toBeVisible();
+  await noHorizontalOverflow(page);
+});
+
+test('member: an interrupted inbox load offers "Tekrar dene" and recovers in place', async ({ page }) => {
+  await signIn(page, MEMBER);
+
+  // Keep the list offline through the client's automatic retries. Other reads stay untouched.
+  let restored = false;
+  await page.route('**/rest/v1/notifications*', (route) => {
+    const request = route.request();
+    if (!restored && request.method() === 'GET' && new URL(request.url()).searchParams.get('order') === 'id.desc') {
+      return route.fulfill({ status: 503, headers: { 'Retry-After': '0' }, json: { message: 'Test outage' } });
+    }
+    return route.continue();
+  });
+  await page.goto('/panel/gelen/');
+  await expect(page.getByRole('alert')).toContainText('Bildirimler okunamadı');
+  restored = true;
+  await page.getByRole('button', { name: 'Tekrar dene' }).click();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Tekrar dene' })).toHaveCount(0);
+  await expect(page.getByRole('heading', { level: 1, name: 'Gelen kutusu' })).toBeFocused();
+  await expect(page.locator('.inbox-list').or(page.getByText('Henüz bildiriminiz yok.'))).toBeVisible();
   await noHorizontalOverflow(page);
 });
