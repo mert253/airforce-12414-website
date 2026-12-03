@@ -35,11 +35,24 @@ async function memberId(db, email) {
   return data.id;
 }
 
-const created = { meetings: [], tasks: [] };
+// Fixture and cleanup writes go through the service key, so before any of them both Supabase URLs
+// (setup: SUPABASE_URL, app build: VITE_SUPABASE_URL) must be the same local instance, exactly
+// http://127.0.0.1:54321 or http://localhost:54321 (optional trailing slash, no credentials).
+const LOCAL_SUPABASE = /^http:\/\/(?:127\.0\.0\.1|localhost):54321\/?$/;
+function assertLocalSupabase() {
+  const setup = process.env.SUPABASE_URL;
+  const app = process.env.VITE_SUPABASE_URL;
+  if (typeof setup !== 'string' || typeof app !== 'string' || !LOCAL_SUPABASE.test(setup) || setup !== app) {
+    throw new Error('Yerel Supabase adresi doğrulanamadı: SUPABASE_URL ve VITE_SUPABASE_URL aynı yerel adres olmalı; yazma yapılmadı.');
+  }
+}
+
+const created = { meetings: [], tasks: [], announcements: [] };
 let phone;
 const evidenceHits = [];
 
 test.beforeAll(async ({ browser }) => {
+  assertLocalSupabase();
   phone = { member: await browser.newContext(PHONE), lead: await browser.newContext(PHONE), admin: await browser.newContext(PHONE) };
   // The evidence link points at a made-up host; answer it locally so no request leaves the machine.
   // Exact URL only; every request that reaches it is recorded so the test can observe the navigation.
@@ -51,10 +64,46 @@ test.beforeAll(async ({ browser }) => {
 });
 
 test.afterAll(async () => {
+  try {
+    if (created.tasks.length + created.meetings.length + created.announcements.length > 0) {
+      assertLocalSupabase();
+      const db = service();
+      if (created.announcements.length > 0) await db.from('announcements').delete().in('id', created.announcements);
+      if (created.tasks.length > 0) await db.from('tasks').delete().in('id', created.tasks);
+      if (created.meetings.length > 0) await db.from('meetings').delete().in('id', created.meetings);
+    }
+  } finally {
+    await Promise.all(Object.values(phone || {}).map((context) => context.close()));
+  }
+});
+
+test('critical announcement: member reads it, clicks Okudum, it persists after reload', async () => {
+  assertLocalSupabase();
   const db = service();
-  if (created.tasks.length > 0) await db.from('tasks').delete().in('id', created.tasks);
-  if (created.meetings.length > 0) await db.from('meetings').delete().in('id', created.meetings);
-  await Promise.all(Object.values(phone || {}).map((context) => context.close()));
+  const firstLine = `E2E kritik duyuru ${unique()}`;
+  const body = `${firstLine}\nİkinci satır yalnız test verisidir.`;
+  const announcement = await db.from('announcements').insert({
+    body, subteams: [], importance: 'critical', pinned: false, ends_at: new Date(Date.now() + 24 * 3600_000).toISOString(),
+  }).select('id').single();
+  expect(announcement.error).toBeNull();
+  created.announcements.push(announcement.data.id);
+
+  const member = await phone.member.newPage();
+  await signIn(member, MEMBER);
+  await member.goto('/panel/duyurular/');
+  const row = member.getByRole('listitem').filter({ hasText: firstLine });
+  await expect(row).toBeVisible();
+  await expect(row.locator('.announcement-body')).toHaveCSS('white-space', 'pre-line');
+  await expect(row).toContainText('İkinci satır yalnız test verisidir.');
+  await noHorizontalOverflow(member);
+  await row.getByRole('button', { name: 'Okudum' }).click();
+  await expect(row.getByText('Okundu', { exact: true })).toBeVisible();
+
+  await member.reload();
+  const reloaded = member.getByRole('listitem').filter({ hasText: firstLine });
+  await expect(reloaded.getByText('Okundu', { exact: true })).toBeVisible();
+  await expect(reloaded.getByRole('button', { name: 'Okudum' })).toHaveCount(0);
+  await noHorizontalOverflow(member);
 });
 
 test('daily work: answer a meeting, open own task, unblock, change time, cancel', async () => {
