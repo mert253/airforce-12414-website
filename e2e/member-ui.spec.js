@@ -159,6 +159,40 @@ test('member: skip link focuses the screen heading, bottom nav keeps current and
   await expect(page.locator('.panel-main h1')).toBeFocused();
 });
 
+// Shell navigation at 320 then 1280 (breakpoint is 900px). Seed member (uye), read-only: only a
+// real tab click and a viewport resize; nothing is saved.
+test('member: shell shows the bottom nav at 320 and the sidebar at 1280, current route intact, no overflow', async ({ page }) => {
+  const overflow = async () => {
+    const [scroll, inner] = await page.evaluate(() => [document.documentElement.scrollWidth, window.innerWidth]);
+    expect(scroll).toBeLessThanOrEqual(inner);
+  };
+  await page.setViewportSize({ width: 320, height: 700 });
+  await signIn(page, MEMBER);
+  await page.goto('/panel/');
+  const bottom = page.getByRole('navigation', { name: 'Alt menü' });
+  const side = page.getByRole('navigation', { name: 'Panel menüsü' });
+  await expect(bottom).toBeVisible();
+  await expect(side).toHaveCount(0); // display:none is outside the accessibility tree
+
+  for (const name of ['Bugün', 'İşlerim', 'Takvim', 'Diğer']) {
+    const box = await bottom.getByRole('link', { name }).boundingBox();
+    expect(box.height).toBeGreaterThanOrEqual(44);
+  }
+  await expect(bottom.getByRole('link', { name: 'Bugün' })).toHaveAttribute('aria-current', 'page');
+  await bottom.getByRole('link', { name: 'İşlerim' }).click();
+  await expect(page).toHaveURL(/\/panel\/islerim\/$/);
+  await expect(bottom.getByRole('link', { name: 'İşlerim' })).toHaveAttribute('aria-current', 'page');
+  await overflow();
+
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(side).toBeVisible();
+  await expect(bottom).toHaveCount(0);
+  await expect(side.getByRole('link', { name: 'İşlerim' })).toHaveAttribute('aria-current', 'page');
+  for (const name of ['Bugün', 'Takvim']) await expect(side.getByRole('link', { name })).toBeVisible();
+  await expect(page).toHaveURL(/\/panel\/islerim\/$/);
+  await overflow();
+});
+
 // Haberler → Yeni haber → "Haftalık notlardan" at 375×812. Author seed (yazar); read-only: the
 // template radio only switches the view, nothing is typed and "Taslak oluştur" stays disabled.
 test('author: weekly-notes template opens its empty selection view without overflow', async ({ page }) => {
