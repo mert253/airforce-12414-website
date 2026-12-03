@@ -159,6 +159,26 @@ test('member: skip link focuses the screen heading, bottom nav keeps current and
   await expect(page.locator('.panel-main h1')).toBeFocused();
 });
 
+// Haberler → Yeni haber → "Haftalık notlardan" at 375×812. Author seed (yazar); read-only: the
+// template radio only switches the view, nothing is typed and "Taslak oluştur" stays disabled.
+test('author: weekly-notes template opens its empty selection view without overflow', async ({ page }) => {
+  await signIn(page, { email: 'yazar@example.test', password: DEV_PASSWORD });
+  await page.goto('/panel/haberler/');
+  await expect(page.getByRole('heading', { level: 1, name: 'Haberler' })).toBeVisible();
+  await page.getByRole('link', { name: 'Yeni haber' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Yeni haber' })).toBeVisible();
+
+  await page.getByRole('radio', { name: /^Haftalık notlardan/ }).check();
+  const form = page.getByRole('form', { name: 'Haftalık notlardan haber' });
+  await expect(form).toBeVisible();
+  await expect(form.getByRole('group', { name: 'Liderin onayladığı dış metinler' })).toBeVisible();
+  await expect(form.getByLabel('Ekip')).toBeVisible();
+  await expect(form.getByLabel('Hafta')).toBeVisible();
+  await expect(form.getByText('Takım içi alanlar bu listede yoktur.', { exact: false })).toBeVisible();
+  await expect(form.getByRole('button', { name: 'Taslak oluştur' })).toBeDisabled();
+  await noHorizontalOverflow(page);
+});
+
 // Kaynaklar at 375×812. Admin seed; invalid submits stop at validation, nothing is saved.
 test('admin: resource form has visible labels and focuses the first invalid field', async ({ page }) => {
   await signIn(page, ADMIN);
