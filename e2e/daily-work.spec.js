@@ -77,7 +77,7 @@ test.afterAll(async () => {
   }
 });
 
-test('critical announcement: member reads it, clicks Okudum, it persists after reload', async () => {
+test('critical announcement: member reads it, clicks Okudum, it persists after reload', async ({ browser }) => {
   assertLocalSupabase();
   const db = service();
   const firstLine = `E2E kritik duyuru ${unique()}`;
@@ -88,22 +88,28 @@ test('critical announcement: member reads it, clicks Okudum, it persists after r
   expect(announcement.error).toBeNull();
   created.announcements.push(announcement.data.id);
 
-  const member = await phone.member.newPage();
-  await signIn(member, MEMBER);
-  await member.goto('/panel/duyurular/');
-  const row = member.getByRole('listitem').filter({ hasText: firstLine });
-  await expect(row).toBeVisible();
-  await expect(row.locator('.announcement-body')).toHaveCSS('white-space', 'pre-line');
-  await expect(row).toContainText('İkinci satır yalnız test verisidir.');
-  await noHorizontalOverflow(member);
-  await row.getByRole('button', { name: 'Okudum' }).click();
-  await expect(row.getByText('Okundu', { exact: true })).toBeVisible();
+  // Own browser context: sharing phone.member would leave it signed in and break the daily-work test's login.
+  const context = await browser.newContext(PHONE);
+  try {
+    const member = await context.newPage();
+    await signIn(member, MEMBER);
+    await member.goto('/panel/duyurular/');
+    const row = member.getByRole('listitem').filter({ hasText: firstLine });
+    await expect(row).toBeVisible();
+    await expect(row.locator('.announcement-body')).toHaveCSS('white-space', 'pre-line');
+    await expect(row).toContainText('İkinci satır yalnız test verisidir.');
+    await noHorizontalOverflow(member);
+    await row.getByRole('button', { name: 'Okudum' }).click();
+    await expect(row.getByText('Okundu', { exact: true })).toBeVisible();
 
-  await member.reload();
-  const reloaded = member.getByRole('listitem').filter({ hasText: firstLine });
-  await expect(reloaded.getByText('Okundu', { exact: true })).toBeVisible();
-  await expect(reloaded.getByRole('button', { name: 'Okudum' })).toHaveCount(0);
-  await noHorizontalOverflow(member);
+    await member.reload();
+    const reloaded = member.getByRole('listitem').filter({ hasText: firstLine });
+    await expect(reloaded.getByText('Okundu', { exact: true })).toBeVisible();
+    await expect(reloaded.getByRole('button', { name: 'Okudum' })).toHaveCount(0);
+    await noHorizontalOverflow(member);
+  } finally {
+    await context.close();
+  }
 });
 
 test('daily work: answer a meeting, open own task, unblock, change time, cancel', async () => {
