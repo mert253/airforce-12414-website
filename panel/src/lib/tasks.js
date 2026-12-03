@@ -172,3 +172,23 @@ export function weekDeadlines(tasks, now) {
 export function filterByStatus(tasks, status) {
   return status ? tasks.filter((task) => task.status === status) : tasks;
 }
+
+const foldTitle = (value) => String(value || '').normalize('NFC').trim().toLocaleLowerCase('tr');
+
+// Deadline order: dated tasks first (earliest first), ties by title then id so the list never shuffles.
+export function byDeadline(a, b) {
+  const left = a.due_date || '9999';
+  const right = b.due_date || '9999';
+  if (left !== right) return left < right ? -1 : 1;
+  return String(a.title || '').localeCompare(String(b.title || ''), 'tr') || String(a.id).localeCompare(String(b.id));
+}
+
+// One selection for İşlerim: tab, then status ('active' = not done, '' = all, or one status),
+// then a Turkish case-insensitive title search; deadline order.
+export function selectTasks(tasks, profile, { tab = 'mine', status = 'active', query = '' } = {}) {
+  const tabs = taskTabs(tasks, profile);
+  const inTab = tabs[tab] || tabs.mine;
+  const byStatus = status === 'active' ? inTab.filter((task) => task.status !== 'done') : filterByStatus(inTab, status);
+  const needle = foldTitle(query);
+  return (needle ? byStatus.filter((task) => foldTitle(task.title).includes(needle)) : byStatus).sort(byDeadline);
+}

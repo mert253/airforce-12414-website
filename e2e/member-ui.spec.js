@@ -257,3 +257,43 @@ test('member: an interrupted inbox load offers "Tekrar dene" and recovers in pla
   await expect(page.locator('.inbox-list').or(page.getByText('Henüz bildiriminiz yok.'))).toBeVisible();
   await noHorizontalOverflow(page);
 });
+
+// Bugün overview and İşlerim search at 375×812. Seed member (uye) owns "Deneme kablo planı"; read-only.
+test('member: Bugün overview links on, İşlerim search finds the seeded task with a Turkish-folded query', async ({ page }) => {
+  await signIn(page, MEMBER);
+  await page.goto('/panel/');
+  await expect(page.getByRole('heading', { level: 1, name: 'Bugün' })).toBeVisible();
+  await expect(page.getByRole('list', { name: 'Günün özeti' })).toContainText('Açık işim');
+  await expect(page.locator('.today-actions').getByRole('link', { name: 'Takvimi aç' })).toHaveAttribute('href', '/panel/takvim/');
+  await page.locator('.today-actions').getByRole('link', { name: 'İşlerime git' }).click();
+  await expect(page).toHaveURL(/\/panel\/islerim\/$/);
+
+  const task = page.getByRole('link', { name: 'Deneme kablo planı' });
+  await expect(task).toBeVisible();
+  await page.getByLabel('Başlıkta ara').fill('  KABLO ');
+  await expect(task).toBeVisible();
+  await expect(page.getByText('1 iş listeleniyor')).toBeVisible();
+  const box = await page.getByLabel('Başlıkta ara').boundingBox();
+  expect(box.height).toBeGreaterThanOrEqual(44);
+
+  await page.getByLabel('Başlıkta ara').fill('yokboyleisim');
+  await expect(task).toHaveCount(0);
+  await expect(page.getByText('0 iş listeleniyor')).toBeVisible();
+  await page.getByRole('button', { name: 'Filtreyi temizle', exact: true }).click();
+  await expect(task).toBeVisible();
+  const search = page.getByLabel('Başlıkta ara');
+  await expect(search).toHaveValue('');
+  await expect(search).toBeFocused();
+  await noHorizontalOverflow(page);
+
+  await page.setViewportSize({ width: 320, height: 700 });
+  await expect(search).toBeVisible();
+  const widths = await page.evaluate(() => [document.documentElement.scrollWidth, innerWidth]);
+  expect(widths[0]).toBeLessThanOrEqual(widths[1]);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(task).toBeVisible();
+  await page.getByLabel('Durum', { exact: true }).selectOption('done');
+  await expect(task).toHaveCount(0);
+  await page.getByRole('button', { name: 'Filtreyi temizle', exact: true }).click();
+  await expect(task).toBeVisible();
+});

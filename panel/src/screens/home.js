@@ -235,19 +235,21 @@ export function HomeScreen({ profile, subteamNames = {} }) {
     return () => { stopped = true; };
   }, [profile.id, attempt]);
 
-  const heading = html`
-    <header class="screen-heading">
+  const heading = (summary) => html`
+    <header class="screen-heading today-head">
+      <p class="screen-kicker">A.I.R FORCE</p>
       <h1 class="screen-title" tabindex="-1">Bugün</h1>
       <p class="card-text muted"><time datetime=${istanbulDate(nowIso)}>${today}</time> · Merhaba, ${profile.displayName}</p>
+      ${summary}
     </header>
   `;
 
   if (state.status === 'loading') {
-    return html`${heading}<p class="muted" role="status">Bugünün işleri yükleniyor…</p>`;
+    return html`${heading()}<p class="muted" role="status">Bugünün işleri yükleniyor…</p>`;
   }
   if (state.status === 'error') {
     return html`
-      ${heading}
+      ${heading()}
       <section class="card" role="alert">
         <p class="card-text">Bugün ekranı okunamadı. Bağlantınızı kontrol edip tekrar deneyin.</p>
         <button type="button" class="button button-primary" onClick=${() => setAttempt((n) => n + 1)}>Tekrar dene</button>
@@ -276,8 +278,24 @@ export function HomeScreen({ profile, subteamNames = {} }) {
     announcements: () => html`<${Announcements} profile=${profile} list=${announcements} acked=${data.acked} />`,
   };
 
+  const overdue = cards.filter((task) => task.overdue).length;
+  const dueToday = cards.filter((task) => task.dueLabel === 'Bugün').length;
+  const nextDue = cards.find((task) => !task.overdue && task.dueLabel && task.dueLabel !== 'Bugün');
+  const overview = html`
+      <ul class="today-facts" aria-label="Günün özeti">
+        ${overdue > 0 && html`<li class="today-fact today-fact-danger">Gecikmiş: ${overdue} iş</li>`}
+        ${dueToday > 0 && html`<li class="today-fact today-fact-warn">Bugün teslim: ${dueToday} iş</li>`}
+        ${nextDue && html`<li class="today-fact">Sıradaki teslim: ${nextDue.dueLabel}</li>`}
+        <li class="today-fact">Açık işim: ${cards.length}</li>
+      </ul>
+      <div class="row-actions today-actions">
+        <a class="button button-primary" href="/panel/islerim/">İşlerime git</a>
+        <a class="button button-secondary" href="/panel/takvim/">Takvimi aç</a>
+      </div>
+  `;
+
   return html`
-    ${heading}
+    ${heading(overview)}
     ${homeSections(profile, { taskCount: cards.length, noteMissing: data.missingNotes.length > 0 }).map((name) => sections[name]())}
   `;
 }

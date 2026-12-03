@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   statusLabel, wouldCreateCycle, allowedStatusChanges, validateTask, canManageTask, unblockedIds, taskTabs,
-  filterByStatus, mergedInto,
+  filterByStatus, mergedInto, selectTasks,
 } from './tasks.js';
 
 test('statusLabel gives the Turkish word for every task status', () => {
@@ -101,4 +101,18 @@ test('mergedInto points a closed duplicate to its canonical task, and only that'
   assert.equal(mergedInto({ status: 'done', evidence_url: 'https://example.test/kanit' }), null);
   assert.equal(mergedInto({ status: 'done', evidence_url: 'merged:../../panel/uyeler' }), null);
   assert.equal(mergedInto({ status: 'done', evidence_url: null }), null);
+});
+
+test('selectTasks combines tab, status and Turkish title search in deadline order', () => {
+  const me = { id: 'o1', grants: [], subteams: [] };
+  const mk = (id, title, due, status = 'open', owner = 'o1') => ({ id, title, due_date: due, status, owner_id: owner, helper_ids: [] });
+  const tasks = [
+    mk('a', 'ışık testi', null), mk('b', 'IŞIK planı', '2026-05-02'), mk('c', 'Işık kablosu', '2026-05-02'),
+    mk('d', 'İş akışı', '2026-05-01', 'done'), mk('e', 'Işık başkası', '2026-05-01', 'open', 'x'),
+  ];
+  assert.deepEqual(selectTasks(tasks, me, { query: '  IŞIK ' }).map((t) => t.id), ['c', 'b', 'a']);
+  assert.deepEqual(selectTasks(tasks, me, { status: '' }).map((t) => t.id), ['d', 'c', 'b', 'a']);
+  assert.deepEqual(selectTasks(tasks, me, { status: '', query: 'İŞ' }).map((t) => t.id), ['d']);
+  assert.deepEqual(selectTasks(tasks, me, { tab: 'team' }).map((t) => t.id), ['c', 'b', 'a']);
+  assert.deepEqual(selectTasks(tasks, me, { query: 'yok' }), []);
 });

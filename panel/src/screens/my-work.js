@@ -2,7 +2,7 @@
 // Rows link to /panel/islerim/<id>/. A waiting task whose dependencies are done shows
 // "Beklenen iş tamamlandı · Başla"; nothing changes status by itself.
 import { html } from 'htm/preact';
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { supabase } from '../lib/supabase.js';
 import { StatusPill } from '../components/status-pill.js';
 import { SelectField } from '../components/form-controls.js';
@@ -10,7 +10,7 @@ import { useDirectory, nameMap, errorText } from '../lib/directory.js';
 import { dueInfo } from '../lib/today.js';
 import { istanbulDate } from '../lib/format.js';
 import {
-  STATUSES, canCreateTasks, canManageTask, filterByStatus, statusLabel, taskTabs, unblockedIds,
+  STATUSES, canCreateTasks, canManageTask, selectTasks, statusLabel, taskTabs, unblockedIds,
 } from '../lib/tasks.js';
 
 const TAB_LABELS = { mine: 'Bana atanan', helping: 'Yardım ettiğim', team: 'Ekibim' };
@@ -35,6 +35,8 @@ export function MyWorkScreen({ profile, subteamNames = {} }) {
   const [attempt, setAttempt] = useState(0);
   const [tab, setTab] = useState('mine');
   const [filter, setFilter] = useState('active');
+  const [query, setQuery] = useState('');
+  const searchRef = useRef(null);
   const [message, setMessage] = useState('');
   const directory = useDirectory();
   const names = nameMap(directory.list);
@@ -79,33 +81,49 @@ export function MyWorkScreen({ profile, subteamNames = {} }) {
   const tabs = taskTabs(state.tasks, profile);
   const visibleTabs = Object.keys(TAB_LABELS).filter((key) => tabs[key]);
   const current = tabs[tab] ? tab : 'mine';
-  const base = filter === 'active' ? tabs[current].filter((task) => task.status !== 'done') : filterByStatus(tabs[current], filter);
   const today = istanbulDate(new Date());
   const ready = unblockedIds(state.tasks, state.edges);
-  const list = [...base].sort((a, b) => (a.due_date || '9999') < (b.due_date || '9999') ? -1 : 1);
+  const list = selectTasks(state.tasks, profile, { tab: current, status: filter, query });
+  const filtered = query.trim() !== '' || filter !== 'active';
+  const clear = () => { setQuery(''); setFilter('active'); searchRef.current?.focus(); };
 
   return html`
     ${heading}
-    <div class="row-actions" role="group" aria-label="Görev listesi">
-      ${visibleTabs.map((key) => html`
-        <button type="button" class=${`button ${key === current ? 'button-primary' : 'button-secondary'}`}
-          aria-pressed=${key === current} onClick=${() => setTab(key)}>${TAB_LABELS[key]} (${tabs[key].length})</button>
-      `)}
-    </div>
-    <${SelectField} id="work-filter" label="Durum" value=${filter} onChange=${setFilter}>
-      <option value="active">Açık işler</option>
-      <option value="">Tümü</option>
-      ${STATUSES.map((status) => html`<option value=${status}>${statusLabel(status)}</option>`)}
-    <//>
+    <section class="card work-filters" aria-label="Filtre">
+      <div class="work-tabs" role="group" aria-label="Görev listesi">
+        ${visibleTabs.map((key) => html`
+          <button type="button" class=${`button ${key === current ? 'button-primary' : 'button-secondary'}`}
+            aria-pressed=${key === current} onClick=${() => setTab(key)}>${TAB_LABELS[key]} (${tabs[key].length})</button>
+        `)}
+      </div>
+      <div class="work-filter-fields">
+        <div class="field">
+          <label class="field-label" for="work-search">Başlıkta ara</label>
+          <input class="field-input" id="work-search" ref=${searchRef} type="search" name="work-search" autocomplete="off" value=${query}
+            onInput=${(event) => setQuery(event.currentTarget.value)} />
+        </div>
+        <${SelectField} id="work-filter" label="Durum" value=${filter} onChange=${setFilter}>
+          <option value="active">Açık işler</option>
+          <option value="">Tümü</option>
+          ${STATUSES.map((status) => html`<option value=${status}>${statusLabel(status)}</option>`)}
+        <//>
+      </div>
+      <div class="work-filter-foot">
+        <p class="card-text muted work-count" role="status">${list.length} iş listeleniyor</p>
+        ${filtered && html`<button type="button" class="button button-secondary" onClick=${clear}>Filtreyi temizle</button>`}
+      </div>
+    </section>
     <p class="sr-status" role="status">${message}</p>
     <section class="card" aria-label=${TAB_LABELS[current]}>
       ${list.length === 0
         ? html`
           <div class="work-empty">
             <p class="card-text muted">${tabs[current].length > 0
-              ? 'Seçili duruma uyan iş yok.'
+              ? 'Aramanıza ve seçili duruma uyan iş yok. Aramayı kısaltın ya da filtreyi temizleyin.'
               : current === 'mine' ? 'Size atanmış iş yok.' : 'Bu listede iş yok.'}</p>
-            ${filter !== '' && tabs[current].length > 0 && html`
+            ${filtered && tabs[current].length > 0 && html`
+              <button type="button" class="button button-secondary" onClick=${clear}>Filtreyi temizle</button>`}
+            ${filter !== '' && query.trim() === '' && tabs[current].length > 0 && html`
               <button type="button" class="button button-secondary" onClick=${() => setFilter('')}>Tüm durumları göster</button>`}
             ${tabs[current].length === 0 && current !== 'mine' && html`
               <button type="button" class="button button-secondary" onClick=${() => setTab('mine')}>Bana atanan işlere dön</button>`}
