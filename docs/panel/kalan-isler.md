@@ -85,4 +85,4 @@ Kilometre taşları: 8 Oca Plan 02 pilotu biter (9 Oca kickoff) · 24 Oca Plan 0
 
 ## 6. Belge düzeltmeleri
 
-- Yol haritasındaki (`2026-11-29-panel-00-yol-haritasi.md`) "Kesin kararlar" 5 ve 6 hâlâ davetten söz ediyor; yeni akışa göre güncellenmeli.
+- Yol haritasındaki ["Kesin kararlar" 5 ve 6](../superpowers/plans/2026-11-29-panel-00-yol-haritasi.md) yöneticinin e-posta ve ilk şifreyle hesap açtığını belirtiyor; davet yoktur. Bu belge düzeltmesi tamamlandı.

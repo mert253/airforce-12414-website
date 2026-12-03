@@ -41,16 +41,16 @@ Ayrıntılar:
 | --- | --- | --- | --- |
 | 1 Haftalık not şeması, `create_article_from_notes` | [x] pgTAP: `weekly_notes.test.sql` | [ ] bekliyor | [ ] bekliyor |
 | 2 Not formu, hafta sınırı, Cuma kapanışı, görev birleştirme (`merge_tasks`) | [x] SQL ve uygulama testleri; haftalık not ekranında üye/lider ve mobil hafta geçişi Chromium’da geçti | [ ] bekliyor | [ ] bekliyor |
-| 3 "Haftalık notlardan" seçici ve gerçek taslak | [x] `notes-picker` testleri ve SQL; ekran tarayıcıda **denenmedi** | [ ] bekliyor | [ ] bekliyor |
+| 3 "Haftalık notlardan" seçici ve gerçek taslak | [x] `notes-picker` testleri ve SQL; [375 px tarayıcı testi](https://github.com/mert253/airforce-12414-website/actions/runs/47020849395) açılışı, filtreleri ve not seçmeden taslak düğmesinin pasif kaldığını doğruladı. Taslak oluşturma akışı tarayıcıda denenmedi. | [ ] bekliyor | [ ] bekliyor |
 | 4 İki haftalık kullanım kabulü | — | [ ] yapılmadı | — |
 
 Ayrıntılar:
 - Taslağa yalnız `public_excerpt` ve `approved_external` + herkese açık yolu olan görsel geçer; iç alanlar (`done`, `next`, `needs_help`) seçicide hiç yüklenmez. Dış metni boş notlar atlanır ve editörün üstünde bildirilir; daha önce kullanılan not uyarı verir ama engellenmez.
 - `public.merge_tasks(keep, drop)` yalnız pm içindir ve yalnız aynı ekibin açık görevlerini birleştirir. Bağımlılıklar ve yardımcılar tek işlemde `keep` görevine geçer, döngü ya da kendine bağlantı oluşmaz, kopya `done` olur ve `merged:<keep>` işaretini alır (istemci bu işareti yazamaz; sıradan kanıt bağlantıları korunur).
 - Boşluk: not formunda görsel yüklenmez. `media_assets` ekleme yetkisi yalnız `author`/`publisher` üyelerinde olduğundan sıradan ekip üyesi görsel kaydedemez; ayrı karar gerekir. Haftalık notlara görsel şimdilik yalnız veritabanında alan olarak durur.
-- Dış mesaj gönderilmez; bildirimler yalnız panel içidir. Haftalık not ekranı Playwright ile sınandı; Cuma kapanışı ve haber seçicisi için aynı kapsamda uçtan uca prova kaydı yok.
-- Bu tablodaki "doğrulanmış" yalnız `npm test` ve yalıtılmış pgTAP (`weekly_notes`, `notifications`, `daily_work`, `pending_work`) içindir; `npm run build` ve `npm run check:build` bu geçişte çalıştırılmadı.
-- Bildirim bağlantıları artık ayrıntı ekranını açar: görev bildirimleri ve hatırlatma `/panel/islerim/<görev>/`, "Beklediğiniz iş tamamlandı" bekleyen görevi, toplantı bildirimleri `/panel/takvim/<toplantı>/`. Eski liste bağlantılı satırlar çalışmaya devam eder; Bugün'deki "değişti" işareti önce bağlantıya, yoksa metne bakar. `npm test` geçti; güncellenen `notifications` ve `pending_work` pgTAP dosyaları bu ortamda yerel veritabanı olmadığı için **çalıştırılmadı**.
+- Dış mesaj gönderilmez; bildirimler yalnız panel içidir. Haftalık not ekranı Playwright ile sınandı; Cuma kapanışı ve seçiciyle taslak oluşturma için uçtan uca prova kaydı yok.
+- Birim, yalıtılmış veritabanı, Chromium, derleme ve çıktı kontrolleri GitHub Actions’da geçti. Gerçek staging ve ekip pilotu ayrı tutulur.
+- Bildirim bağlantıları artık ayrıntı ekranını açar: görev bildirimleri ve hatırlatma `/panel/islerim/<görev>/`, "Beklediğiniz iş tamamlandı" bekleyen görevi, toplantı bildirimleri `/panel/takvim/<toplantı>/`. Eski liste bağlantılı satırlar çalışmaya devam eder; Bugün'deki "değişti" işareti önce bağlantıya, yoksa metne bakar. `notifications` ve `pending_work` pgTAP testleri GitHub Actions’ın yerel Supabase ortamında geçti.
 - Mobilde Tab ile ulaşılan denetim sabit alt menünün altında kalmaz (`scroll-padding-bottom`). 375 px klavye ile içeriğe ve alt menüden İşlerim ekranına geçiş Chromium’da doğrulandı.
 
 ## Sonraki geçiş
