@@ -182,7 +182,12 @@ function Resources({ list }) {
         ? html`
           <p class="card-text muted">Ekibinizin sabit kaynakları:</p>
           <ul class="link-list">
-            ${list.map((item) => html`<li><a class="link-list-item" href=${item.url} target="_blank" rel="noopener noreferrer">${item.title}</a></li>`)}
+            ${list.map((item) => {
+              const href = safeHttpsUrl(item.url);
+              return html`<li>${href
+                ? html`<a class="link-list-item" href=${href} target="_blank" rel="noopener noreferrer">${item.title}</a>`
+                : html`<span class="row-meta">${item.title} · bağlantı kullanılamıyor</span>`}</li>`;
+            })}
           </ul>`
         : html`<p class="card-text muted">Ekibiniz için sabitlenmiş kaynak yok.</p>`}
     </section>

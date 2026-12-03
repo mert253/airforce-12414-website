@@ -127,6 +127,8 @@ test('evidenceLabel names the kind of link and safeHttpsUrl refuses anything but
   assert.equal(evidenceLabel('https://drive.google.com/file/d/1'), "Drive'ı aç");
   assert.equal(evidenceLabel('https://example.test/x'), 'Kanıtı aç');
   assert.equal(safeHttpsUrl('https://example.test/x'), 'https://example.test/x');
+  assert.equal(safeHttpsUrl('https://example.test:443/ekip'), 'https://example.test/ekip');
+  assert.equal(safeHttpsUrl('https://team:sample@example.test/ekip'), null);
   assert.equal(safeHttpsUrl('javascript:alert(1)'), null);
   assert.equal(safeHttpsUrl('http://example.test'), null);
   assert.equal(safeHttpsUrl(null), null);
