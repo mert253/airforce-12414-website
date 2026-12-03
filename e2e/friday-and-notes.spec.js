@@ -176,7 +176,7 @@ test('yazar: onaylı haftalık notu seçer, haber taslağı oluşturur; taslak k
     await expect(page.getByRole('heading', { level: 1, name: 'Yeni haber' })).toBeVisible();
     await page.getByRole('radio', { name: /^Haftalık notlardan/ }).check();
     const form = page.getByRole('form', { name: 'Haftalık notlardan haber' });
-    await form.getByLabel('Ekip').selectOption({ label: team.name });
+    await form.getByLabel('Ekip', { exact: true }).selectOption({ label: team.name });
 
     const eligibleBox = form.getByRole('checkbox', { name: `${team.name} · ${weekLabel(thisWeek)}`, exact: true });
     const plainBox = form.getByRole('checkbox', { name: `${team.name} · ${weekLabel(lastWeek)}`, exact: true });
