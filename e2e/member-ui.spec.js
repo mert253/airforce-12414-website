@@ -279,6 +279,7 @@ test('member: Bugün overview links on, İşlerim search finds the seeded task w
   await page.getByLabel('Başlıkta ara').fill('yokboyleisim');
   await expect(task).toHaveCount(0);
   await expect(page.getByText('0 iş listeleniyor')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Filtreyi temizle', exact: true })).toHaveCount(1);
   await page.getByRole('button', { name: 'Filtreyi temizle', exact: true }).click();
   await expect(task).toBeVisible();
   const search = page.getByLabel('Başlıkta ara');

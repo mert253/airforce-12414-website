@@ -121,8 +121,6 @@ export function MyWorkScreen({ profile, subteamNames = {} }) {
             <p class="card-text muted">${tabs[current].length > 0
               ? 'Aramanıza ve seçili duruma uyan iş yok. Aramayı kısaltın ya da filtreyi temizleyin.'
               : current === 'mine' ? 'Size atanmış iş yok.' : 'Bu listede iş yok.'}</p>
-            ${filtered && tabs[current].length > 0 && html`
-              <button type="button" class="button button-secondary" onClick=${clear}>Filtreyi temizle</button>`}
             ${filter !== '' && query.trim() === '' && tabs[current].length > 0 && html`
               <button type="button" class="button button-secondary" onClick=${() => setFilter('')}>Tüm durumları göster</button>`}
             ${tabs[current].length === 0 && current !== 'mine' && html`
