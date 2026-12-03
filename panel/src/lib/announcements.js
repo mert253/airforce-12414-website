@@ -17,6 +17,13 @@ export function announcementAudience(profile, subteams) {
   return { teams: manageableSubteams(profile, subteams), wholeTeam: isAdminOrPm(profile) };
 }
 
+// "Kimler görecek" sentence for the form. Empty selection means the whole team only when allowed.
+export function audienceSummary(selected, teams, wholeTeamAllowed) {
+  if (selected.length === 0) return wholeTeamAllowed ? 'Duyuruyu görecekler: tüm takım.' : 'Henüz ekip seçilmedi.';
+  const names = selected.map((slug) => teams.find((team) => team.slug === slug)?.name || slug);
+  return `Duyuruyu görecekler: ${names.join(', ')}.`;
+}
+
 // Ends seven days after the start date ('YYYY-MM-DD').
 export function defaultEnds(startDate) {
   return new Date(Date.parse(`${startDate}T00:00:00Z`) + 7 * 86400000).toISOString().slice(0, 10);

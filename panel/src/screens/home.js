@@ -160,7 +160,7 @@ function Announcements({ profile, list, acked }) {
                 ${item.importance === 'critical' && html`<${StatusPill} tone="danger">Önemli<//> `}
                 ${item.pinned && html`<${StatusPill} tone="neutral">Sabit<//>`}
               </span>
-              <span class="card-text">${item.body}</span>
+              <span class="card-text announcement-body">${item.body}</span>
             </div>
             ${item.importance === 'critical' && (done.has(item.id)
               ? html`<span class="row-meta">Okundu</span>`

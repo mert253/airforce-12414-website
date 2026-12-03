@@ -8,13 +8,15 @@ import { useLocation } from 'preact-iso';
 import { supabase } from '../lib/supabase.js';
 import { Field, FormMessage } from '../components/field.js';
 import { TextAreaField } from '../components/form-controls.js';
+import { FormSection } from '../components/form-parts.js';
+import { firstInvalidId } from '../lib/form-helpers.js';
 import { StatusPill } from '../components/status-pill.js';
 import { FAILED, errorText, useDirectory } from '../lib/directory.js';
 import { dayMonth, istanbulDate } from '../lib/format.js';
 import { istanbulInputToIso, canManageMeeting } from '../lib/meetings.js';
 import { activeAnnouncements } from '../lib/today.js';
 import {
-  ackProgress, announcementAudience, canAuthorAnnouncements, defaultEnds, todayInput, validateAnnouncement,
+  ackProgress, announcementAudience, audienceSummary, canAuthorAnnouncements, defaultEnds, todayInput, validateAnnouncement,
 } from '../lib/announcements.js';
 
 async function loadAnnouncements(profile) {
@@ -108,7 +110,7 @@ export function AnnouncementsScreen({ profile, subteamNames = {} }) {
                 ${item.pinned && html`<${StatusPill} tone="neutral">Sabit<//> `}
                 ${audienceText(item)} · ${dayMonth(istanbulDate(item.ends_at))} tarihine kadar
               </span>
-              <span class="card-text">${item.body}</span>
+              <span class="card-text announcement-body">${item.body}</span>
               ${item.importance === 'critical' && canManageMeeting(item, profile) && directory.status === 'ready'
                 && html`<${ReadCount} item=${item} directory=${directory.list} />`}
             </div>
@@ -121,6 +123,9 @@ export function AnnouncementsScreen({ profile, subteamNames = {} }) {
     <p class="sr-status" role="status">${message}</p>
   `;
 }
+
+const FIELD_ORDER = ['body', 'subteams', 'startDate', 'endDate'];
+const FIELD_IDS = { body: 'ann-body', subteams: 'ann-team-0', startDate: 'ann-start', endDate: 'ann-end' };
 
 export function AnnouncementFormScreen({ profile, subteams = [] }) {
   const { route } = useLocation();
@@ -145,7 +150,10 @@ export function AnnouncementFormScreen({ profile, subteams = [] }) {
     const found = validateAnnouncement(form, profile);
     setErrors(found);
     setError('');
-    if (Object.keys(found).length > 0) return;
+    if (Object.keys(found).length > 0) {
+      document.getElementById(firstInvalidId(found, FIELD_ORDER, FIELD_IDS))?.focus();
+      return;
+    }
     setBusy(true);
     const { error: insertError } = await supabase.from('announcements').insert({
       body: form.body.trim(),
@@ -162,29 +170,37 @@ export function AnnouncementFormScreen({ profile, subteams = [] }) {
 
   return html`
     ${heading('Duyuru ekle')}
-    <form class="card" onSubmit=${save} noValidate>
-      <${TextAreaField} id="ann-body" label="Duyuru metni" value=${form.body} onInput=${set('body')} error=${errors.body} rows=${4} />
-      <fieldset class="choice-group" aria-describedby=${errors.subteams ? 'ann-subteams-error' : 'ann-subteams-hint'}>
-        <legend class="field-label">Hedef ekipler</legend>
-        <div class="choice-grid">
-          ${teams.map((team) => html`
-            <label class="choice" key=${team.slug}><input type="checkbox" checked=${form.subteams.includes(team.slug)}
-              onChange=${(event) => toggle(team.slug, event.currentTarget.checked)} />${team.name}</label>`)}
-        </div>
-        <p class="field-hint" id="ann-subteams-hint">${wholeTeam ? 'Hiçbiri seçilmezse tüm takım görür.' : 'Yalnız lideri olduğunuz ekiplere yazabilirsiniz.'}</p>
-        ${errors.subteams && html`<p class="field-error" id="ann-subteams-error">${errors.subteams}</p>`}
-      </fieldset>
-      <fieldset class="choice-group">
-        <legend class="field-label">Önem</legend>
-        <div class="choice-grid">
-          <label class="choice"><input type="radio" name="importance" checked=${form.importance === 'normal'} onChange=${() => set('importance')('normal')} />Normal</label>
-          <label class="choice"><input type="radio" name="importance" checked=${form.importance === 'critical'} onChange=${() => set('importance')('critical')} />Önemli (okundu onayı ister)</label>
-        </div>
-      </fieldset>
-      <label class="choice"><input type="checkbox" checked=${form.pinned} onChange=${(event) => set('pinned')(event.currentTarget.checked)} />Üstte sabitle</label>
-      <${Field} id="ann-start" label="Başlangıç tarihi" type="date" value=${form.startDate} onInput=${set('startDate')} error=${errors.startDate} />
-      <${Field} id="ann-end" label="Bitiş tarihi" type="date" value=${form.endDate} onInput=${set('endDate')} error=${errors.endDate}
-        hint="Bitiş tarihinde duyuru yayından kalkar. Varsayılan 7 gündür." />
+    <form class="card form-long" onSubmit=${save} noValidate>
+      <${FormSection} id="ann-text" title="Duyuru metni">
+        <${TextAreaField} id="ann-body" label="Duyuru metni" value=${form.body} onInput=${set('body')} error=${errors.body} rows=${4} />
+      <//>
+      <${FormSection} id="ann-audience" title="Kimler görecek?">
+        <fieldset class="choice-group" aria-describedby=${errors.subteams ? 'ann-subteams-error' : 'ann-subteams-hint'}>
+          <legend class="field-label">Hedef ekipler</legend>
+          <div class="choice-grid">
+            ${teams.map((team, index) => html`
+              <label class="choice" key=${team.slug}><input type="checkbox" id=${`ann-team-${index}`} checked=${form.subteams.includes(team.slug)}
+                onChange=${(event) => toggle(team.slug, event.currentTarget.checked)} />${team.name}</label>`)}
+          </div>
+          <p class="field-hint" id="ann-subteams-hint">${audienceSummary(form.subteams, teams, wholeTeam)}${wholeTeam ? ' Hiçbiri seçilmezse tüm takım görür.' : ' Yalnız lideri olduğunuz ekiplere yazabilirsiniz.'}</p>
+          ${errors.subteams && html`<p class="field-error" id="ann-subteams-error">${errors.subteams}</p>`}
+        </fieldset>
+      <//>
+      <${FormSection} id="ann-importance" title="Önem ve görünüm">
+        <fieldset class="choice-group">
+          <legend class="field-label">Önem</legend>
+          <div class="choice-grid">
+            <label class="choice"><input type="radio" name="importance" checked=${form.importance === 'normal'} onChange=${() => set('importance')('normal')} />Normal</label>
+            <label class="choice"><input type="radio" name="importance" checked=${form.importance === 'critical'} onChange=${() => set('importance')('critical')} />Önemli (okundu onayı ister)</label>
+          </div>
+        </fieldset>
+        <label class="choice"><input type="checkbox" checked=${form.pinned} onChange=${(event) => set('pinned')(event.currentTarget.checked)} />Üstte sabitle</label>
+      <//>
+      <${FormSection} id="ann-dates" title="Ne zaman yayında?">
+        <${Field} id="ann-start" label="Başlangıç tarihi" type="date" value=${form.startDate} onInput=${set('startDate')} error=${errors.startDate} />
+        <${Field} id="ann-end" label="Bitiş tarihi" type="date" value=${form.endDate} onInput=${set('endDate')} error=${errors.endDate}
+          hint="Duyuru, seçtiğiniz bitiş gününün sonuna (İstanbul saatiyle 23:59) kadar yayında kalır. Varsayılan 7 gündür." />
+      <//>
       <${FormMessage} error=${error} />
       <div class="row-actions">
         <button type="submit" class="button button-primary" disabled=${busy}>${busy ? 'Kaydediliyor…' : 'Yayınla'}</button>

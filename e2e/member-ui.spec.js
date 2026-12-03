@@ -58,6 +58,24 @@ test('admin: new task form has sections and focuses the title after an empty sav
   await noHorizontalOverflow(page);
 });
 
+// Duyuru ekle at 375×812. Admin seed; the empty submit stops at validation, nothing is saved.
+test('admin: new announcement form has sections, audience copy and focuses the text after an empty submit', async ({ page }) => {
+  await signIn(page, ADMIN);
+  await page.goto('/panel/duyurular/yeni/');
+  await expect(page.getByRole('heading', { level: 1, name: 'Duyuru ekle' })).toBeVisible();
+  for (const name of ['Duyuru metni', 'Kimler görecek?', 'Önem ve görünüm', 'Ne zaman yayında?']) {
+    await expect(page.getByRole('heading', { level: 2, name })).toBeVisible();
+  }
+  await expect(page.getByText('Duyuruyu görecekler: tüm takım.')).toBeVisible();
+  await expect(page.getByText('seçtiğiniz bitiş gününün sonuna')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Yayınla' }).click();
+  await expect(page.locator('#ann-body')).toBeFocused();
+  await expect(page.locator('#ann-body')).toHaveAttribute('aria-invalid', 'true');
+  await expect(page).toHaveURL(/\/panel\/duyurular\/yeni\/$/);
+  await noHorizontalOverflow(page);
+});
+
 // Weekly note at 375×812. Read-only: no field is typed into, so nothing is autosaved.
 const MEMBER = { email: 'uye@example.test', password: DEV_PASSWORD };
 const LEAD = { email: 'lider@example.test', password: DEV_PASSWORD };

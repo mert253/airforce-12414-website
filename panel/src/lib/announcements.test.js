@@ -1,8 +1,24 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
-  ackProgress, announcementAudience, canAuthorAnnouncements, defaultEnds, validateAnnouncement,
+  ackProgress, announcementAudience, audienceSummary, canAuthorAnnouncements, defaultEnds, validateAnnouncement,
 } from './announcements.js';
+
+test('audience summary: empty means whole team only when allowed', () => {
+  const teams = [{ slug: 'elektrik', name: 'Elektrik' }];
+  assert.equal(audienceSummary([], teams, true), 'Duyuruyu görecekler: tüm takım.');
+  assert.equal(audienceSummary([], teams, false), 'Henüz ekip seçilmedi.');
+  assert.equal(audienceSummary(['elektrik'], teams, true), 'Duyuruyu görecekler: Elektrik.');
+});
+
+test('announcement bodies keep line breaks on both surfaces', () => {
+  const read = (file) => readFileSync(new URL(file, import.meta.url), 'utf8');
+  assert.match(read('../panel.css'), /\.announcement-body\s*\{\s*white-space:\s*pre-line/);
+  for (const file of ['../screens/home.js', '../screens/announcements.js']) {
+    assert.match(read(file), /card-text announcement-body">\$\{item\.body\}/);
+  }
+});
 
 const member = (grants = [], subteams = []) => ({ id: 'u', grants, subteams });
 const lead = (slug) => ({ slug, isLead: true });

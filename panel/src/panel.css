@@ -379,6 +379,7 @@ p { margin: 0; }
   line-height: 1.1;
 }
 .card-text { overflow-wrap: anywhere; }
+.announcement-body { white-space: pre-line; }
 
 .link-list { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
 .link-section { display: grid; gap: var(--space-2); }
