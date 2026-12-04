@@ -136,14 +136,16 @@ test('adding the supplied team photo exposes it in home, team and gallery withou
   try {
     siteConfig.teamPhoto = '';
     const preview = renderPage(readFileSync(resolve(root, 'index.html'), 'utf8'), pages[0]);
-    assert.match(preview, /class="photo-stage photo-stage--empty"><span>[^]*?Takım fotoğrafı<\/span>/);
-    assert.doesNotMatch(preview.match(/<section class="home-photo"[\s\S]*?<\/section>/)[0], /<img/, 'the empty frame needs no image request');
-    assert.doesNotMatch(preview, /data-team-photo/);
+    assert.doesNotMatch(preview, /home-photo|photo-stage|team-photo-title|data-team-photo/, 'no empty photo section');
+    const emptyEnglish = renderPage(readFileSync(resolve(root, 'index.html'), 'utf8'), pages.find(page => page.path === '/en/'));
+    assert.doesNotMatch(emptyEnglish, /home-photo|photo-stage|team-photo-title|data-team-photo/);
+    assert.match(preview, /id="sezon"/);
     assert.doesNotMatch(renderContent('gallery'), /team-photo-placeholder/);
     siteConfig.teamPhoto = '/assets/logo-440.webp'; // Existing local image used only as a test fixture.
     siteConfig.teamPhotoAlt = 'TEST_TEAM_PHOTO';
     const home = renderPage(readFileSync(resolve(root, 'index.html'), 'utf8'), pages[0]);
     assert.match(home, /data-team-photo/);
+    assert.match(home, /class="home-photo"/);
     assert.match(home, /alt="TEST_TEAM_PHOTO"/);
     assert.match(home.match(/<img[^>]*TEST_TEAM_PHOTO[^>]*>/)[0], /fetchpriority="high"/);
     assert.doesNotMatch(home.match(/<img[^>]*TEST_TEAM_PHOTO[^>]*>/)[0], /loading="lazy"/);
