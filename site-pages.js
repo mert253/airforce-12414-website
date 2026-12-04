@@ -41,12 +41,6 @@ function teamPhoto(content) {
     <figcaption>${teamName} · ${e(content.school.name)}</figcaption>
   </figure>` : '';
 }
-// Until the real photo exists the 16:9 frame is plain markup and CSS: no image request, nothing to decode.
-function teamPhotoPlaceholder(t) {
-  return `<figure class="home-team-photo">
-    <div class="photo-stage photo-stage--empty"><span>${icon('camera')}${t('Takım fotoğrafı', 'Team photo')}</span></div>
-  </figure>`;
-}
 function sponsorMark(sponsor) {
   return `<div class="home-partner">
     ${a(img(sponsor.logo, sponsor.name, '', sponsor.width, sponsor.height) || `<strong>${e(sponsor.name)}</strong>`, sponsor.url, 'target="_blank" rel="noopener"')}
@@ -84,10 +78,10 @@ function homeContent(lang = 'tr') {
   const updated = formatContentDate(content.season?.updatedAt, lang);
   const hasSponsors = content.sponsors.length > 0;
 
-  return `<section class="home-photo" aria-labelledby="team-photo-title"><div class="container">
+  return `${photo ? `<section class="home-photo" aria-labelledby="team-photo-title"><div class="container">
     <div class="section-heading home-photo-heading"><h2 id="team-photo-title">${t('Takımımız', 'Our team')}</h2>
       <a class="text-link" href="/takim/">${t('Takımı tanıyın', 'Meet the team')}${icon()}</a>
-    </div>${photo || teamPhotoPlaceholder(t)}</div></section>
+    </div>${photo}</div></section>` : ''}
   <section class="section home-season-feature" id="sezon"><div class="container">
     ${robot ? `<div class="editorial-label"><span>${t('Robotlar ve sezon', 'Robots and season')}</span></div>` : ''}
     <div class="season-feature-grid">

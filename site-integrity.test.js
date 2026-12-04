@@ -135,9 +135,11 @@ test('adding the supplied team photo exposes it in home, team and gallery withou
   try {
     siteConfig.teamPhoto = '';
     const preview = renderPage(readFileSync(resolve(root, 'index.html'), 'utf8'), pages[0]);
-    assert.match(preview, /class="photo-stage photo-stage--empty"><span>[^]*?Takım fotoğrafı<\/span>/);
-    assert.doesNotMatch(preview.match(/<section class="home-photo"[\s\S]*?<\/section>/)[0], /<img/, 'the empty frame needs no image request');
-    assert.doesNotMatch(preview, /data-team-photo/);
+    const englishPreview = renderPage(readFileSync(resolve(root, 'index.html'), 'utf8'), pages.find(page => page.path === '/en/'));
+    for (const html of [preview, englishPreview]) {
+      assert.doesNotMatch(html, /home-photo|photo-stage|team-photo-image|data-team-photo|team-photo-title/);
+    }
+    assert.match(preview, /id="sezon"/);
     assert.doesNotMatch(renderContent('gallery'), /team-photo-placeholder/);
     siteConfig.teamPhoto = '/assets/logo-440.webp'; // Existing local image used only as a test fixture.
     siteConfig.teamPhotoAlt = 'TEST_TEAM_PHOTO';
