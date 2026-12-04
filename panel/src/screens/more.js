@@ -1,17 +1,21 @@
-// /panel/diger/ — the role items, and "Yakında" for screens later plans add.
+// /panel/diger/ — the role items in short sections, and "Yakında" for screens later plans add.
 import { html } from 'htm/preact';
+import { groupMore } from '../lib/nav.js';
 
 export function MoreScreen({ menu, onSignOut }) {
-  const links = menu.more.filter((item) => item.path);
+  const groups = groupMore(menu.more);
   return html`
     <header class="screen-heading">
       <h1 class="screen-title" tabindex="-1">Diğer</h1>
     </header>
-    ${links.length > 0 && html`
-      <ul class="link-list">
-        ${links.map((item) => html`<li><a class="link-list-item" href=${item.path}>${item.label}</a></li>`)}
-      </ul>
-    `}
+    ${groups.map((group) => html`
+      <section class="link-section" aria-labelledby=${`more-${group.id}`} key=${group.id}>
+        <h2 class="link-section-title" id=${`more-${group.id}`}>${group.label}</h2>
+        <ul class="link-list">
+          ${group.items.map((item) => html`<li><a class="link-list-item" href=${item.path}>${item.label}</a></li>`)}
+        </ul>
+      </section>
+    `)}
     <button type="button" class="button button-secondary more-signout" onClick=${onSignOut}>Çıkış yap</button>
   `;
 }

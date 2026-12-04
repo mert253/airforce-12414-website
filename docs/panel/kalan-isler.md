@@ -12,6 +12,8 @@ Bu belge, `7007ce3` sürümünden sonra yapılması gereken her şeyi tek yerde 
 
 ## 1. Hemen (kullanıcı tarafı)
 
+Kısa saha provası için: [pilot-kontrolu.md](pilot-kontrolu.md).
+
 1. Staging'deki geçici yönetici şifresi sohbette göründü: **Şifre belirle** ile değiştir.
 2. Deneme üyesi ekle, o üyeyle giriş yap, yetkilerin doğru göründüğünü kontrol et.
 3. Deneme haberi yaz; önizlemeyi ve yayın masasını dene.
@@ -83,4 +85,4 @@ Kilometre taşları: 8 Oca Plan 02 pilotu biter (9 Oca kickoff) · 24 Oca Plan 0
 
 ## 6. Belge düzeltmeleri
 
-- Yol haritasındaki (`2026-11-29-panel-00-yol-haritasi.md`) "Kesin kararlar" 5 ve 6 hâlâ davetten söz ediyor; yeni akışa göre güncellenmeli.
+- Yol haritasındaki ["Kesin kararlar" 5 ve 6](../superpowers/plans/2026-11-29-panel-00-yol-haritasi.md) yöneticinin e-posta ve ilk şifreyle hesap açtığını belirtiyor; davet yoktur. Bu belge düzeltmesi tamamlandı.

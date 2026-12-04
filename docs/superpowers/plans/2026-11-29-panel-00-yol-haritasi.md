@@ -16,7 +16,7 @@
 
 | # | Plan dosyası | Kapsam (§16 iş listesi) | Hedef dönem | Geçiş ölçütü |
 | --- | --- | --- | --- | --- |
-| 01 | `2026-11-29-panel-01-temel-ve-haber-masasi.md` | P0·01–04: hesaplar, davet, roller, özel medya, haber editörü, TR/EN önizleme, gerçek yayın, geri çekme | 30 Kas–27 Ara | İçerik sorumlusu telefondan gerçek bir haber yayımlar ve "Haberi aç" ile canlı sayfayı açar. Deneme haberi geri çekilir. |
+| 01 | `2026-11-29-panel-01-temel-ve-haber-masasi.md` | P0·01–04: hesaplar (yönetici ilk şifreyle ekler), roller, özel medya, haber editörü, TR/EN önizleme, gerçek yayın, geri çekme | 30 Kas–27 Ara | İçerik sorumlusu telefondan gerçek bir haber yayımlar ve "Haberi aç" ile canlı sayfayı açar. Deneme haberi geri çekilir. |
 | 02 | `2026-11-29-panel-02-gunluk-calisma.md` | P0·05–06: Bugün, görev, bağımlılık, toplantı, katılım, duyuru, kaynak, gelen kutusu | 28 Ara–8 Oca | Dört alt ekipten temsilciler bir toplantıyı ve ekipler arası bir görevi panelde tamamlar. |
 | 03 | `2026-11-29-panel-03-haftalik-not.md` | P1·07: haftalık not, cuma kapanışı, nottan haber taslağı | 11–24 Oca | En az üç ekip iki hafta not girer. Bir nottan haber taslağı çıkar ve iç not dışarı sızmaz. |
 | 04 | Yazılmadı. 25 Ocak toplantısından sonra yazılır. | P1·08: parça kartı **veya** sponsor takibi pilotu | 25 Oca–7 Şub | Atanan sorumlu kaydı iki hafta günceller. Bir kayıt sonuca ulaşır. |
@@ -44,8 +44,8 @@ Plan 01 bitmeden Plan 02'ye geçilmez. Plan 02 ile Plan 01'in 8–12. görevleri
 2. **Haber adresleri:** Görünen ad **Haberler / News** olur. Adresler `/gunluk/<slug>/` ve `/en/journal/<slug>/` olarak kalır. `/haberler/` → `/gunluk/` yönlendirmeleri korunur (§6, §13).
 3. **Tek doğruluk kaynağı:** Haberler yalnız panelden gelir. `site-config.js` içindeki `news` dizisi boş kalır. İkisi birden doluysa derleme hata verir.
 4. **Panel dili:** Panel arayüzü ilk sezonda yalnız Türkçe olur. İçerik TR ve EN olarak ayrı yönetilir.
-5. **Kimlik:** Supabase Auth, **e-posta + şifre** ile çalışır (30 Kas kararı; OTP ve SMTP kullanılmaz). Şifre davet kabulünde belirlenir. Açık kayıt kapalıdır, yalnız davetle girilir. Şifre yenileme için yönetici aynı adrese yeni davet açar.
-6. **Davet:** Yönetici paneldeki davet bağlantısını kopyalar ve takımın mevcut kanalından (WhatsApp) iletir. Panel hiç e-posta göndermez. Böylece dış mesajlaşma maliyeti olmaz (§5).
+5. **Kimlik:** Supabase Auth, **e-posta + şifre** ile çalışır (30 Kas kararı; OTP ve SMTP kullanılmaz). Davet bağlantısı ve davet kabulü yoktur. Açık kayıt kapalıdır. Hesabı yalnız yönetici açar ve ilk şifreyi o belirler (2 Aralık akışı; eski davet metinleri geçersizdir). Şifre yenileme için yönetici `Şifre belirle` ile yeni şifre verir.
+6. **Üye ekleme:** Yönetici üyeyi panelden e-posta ve kendi belirlediği şifreyle ekler, bilgiyi takımın mevcut kanalından (WhatsApp) iletir. Davet bağlantısı kullanılmaz. Panel hiçbir otomatik dış mesaj göndermez: otomatik WhatsApp yok, otomatik e-posta yok; bildirimler yalnız panel içidir. WhatsApp'a bilgiyi yönetici elle iletir. Böylece dış mesajlaşma maliyeti olmaz (§5).
 7. **Yetki:** Supabase RLS asıl yetki katmanıdır. Arayüzdeki gizleme yalnız kolaylık içindir. Her politika `app.is_active_member()` kontrolünden geçer. Kapatılan üyenin geçerli oturumu da veri okuyamaz.
 8. **Gizli değerler:** `SUPABASE_SECRET_KEY` ve `DEPLOY_HOOK_URL` yalnız sunucu ortamında bulunur. Tarayıcıya yalnız `VITE_` önekli değerler gider.
 9. **Saat dilimi:** Veritabanında `timestamptz` tutulur. Ekranda her zaman `Europe/Istanbul` gösterilir ve saat `16.30` biçiminde yazılır.

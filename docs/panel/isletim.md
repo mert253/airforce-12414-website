@@ -112,3 +112,5 @@ Barındırma seçilince (Revizyon R8) sırayla yapılır; sonuçlar "Prova kayı
 
 | Tarih | Senaryo | Süre | Takılan adım | Sonuç |
 | --- | --- | --- | --- | --- |
+| 3 Aralık 2026 | Plan 02 Görev 8: `e2e/daily-work.spec.js` (375×812 Chromium, yalnız yapay veri) | — | — | [GitHub testi geçti](https://github.com/mert253/airforce-12414-website/actions/runs/47004169707). Gerçek pilot yerine geçmez. |
+| — | Plan 02 Görev 8, adım 3: gerçek pilot (4 alt ekip temsilcisi, içerik sorumlusu, mentor; ölçüt 5/6 kişi 30 sn içinde) | — | — | **Yapılmadı.** Süreler, takılan adımlar ve tekrar test tarihi pilottan sonra yazılır. |

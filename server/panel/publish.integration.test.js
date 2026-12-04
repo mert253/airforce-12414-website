@@ -227,7 +227,7 @@ test('invalid requests are refused before anything is queued', { skip }, async (
 });
 
 test('double tap with same idempotency key creates one request and one release', { skip }, async () => {
-  hook.mode = 'build';
+  hook.mode = 'defer';
   const a = await article('cift');
   const v = await version(a.id, 'tr', { title: 'Çift dokunuş' });
   const key = crypto.randomUUID();
@@ -259,6 +259,8 @@ test('double tap with same idempotency key creates one request and one release',
     action: 'publish.request', actor: PUBLISHER_ID, details: { requestId: first.body.requestId, lang: 'tr', versionId: v },
   }]);
 
+  hook.mode = 'build';
+  applySnapshot(site.deferred);
   const live = await status([first.body.requestId]);
   assert.equal(live.status, 200, live.text);
   assert.deepEqual(byId(live, first.body.requestId), {

@@ -1,5 +1,6 @@
 // Starting points for a new article. The paragraphs are writing prompts the author replaces;
-// "Haftalık notlardan" is added in Plan 03.
+// "Haftalık notlardan" has no prompts: its paragraphs come from the selected notes' public excerpts
+// (public.create_article_from_notes), so the screen shows the notes picker for it.
 export const articleTemplates = [
   { id: 'bos', label: 'Boş yazı', category: 'Takımdan', paragraphs: [] },
   {
@@ -32,4 +33,5 @@ export const articleTemplates = [
       'Ne öğrendik? Bir dahaki sefere neyi farklı yapacağımızı yazın.',
     ],
   },
+  { id: 'haftalik', label: 'Haftalık notlardan', category: 'Takımdan', paragraphs: [], fromNotes: true },
 ];
