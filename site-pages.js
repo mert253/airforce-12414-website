@@ -76,7 +76,6 @@ function homeContent(lang = 'tr') {
   const robotPhoto = robot && img(robot.image, robot.imageAlt || robot.name, 'robot-stage-image', robot.imageWidth, robot.imageHeight);
   const explore = teamArchiveLinks(t).filter(([, href]) => ['/toplumsal-etki/', '/kaynaklar/'].includes(href));
   const updated = formatContentDate(content.season?.updatedAt, lang);
-  const hasSponsors = content.sponsors.length > 0;
 
   return `${photo ? `<section class="home-photo" aria-labelledby="team-photo-title"><div class="container">
     <div class="section-heading home-photo-heading"><h2 id="team-photo-title">${t('Takımımız', 'Our team')}</h2>
@@ -108,7 +107,7 @@ function homeContent(lang = 'tr') {
     ${robotPhoto ? `<div class="robot-stage">${robotPhoto}</div>` : ''}
   </div></section>` : ''}
   <section class="section home-partners" id="sponsorlar"><div class="container">
-    <div class="partners-layout"><div><h2>${hasSponsors ? t('Sponsorlarımız<br>ve kurumlar', 'Sponsors and<br>organizations') : t('Okulumuz ve<br>FRC organizatörü', 'Our school and<br>FRC organizer')}</h2><a class="text-link" href="/sponsorluk/">${hasSponsors ? t('Sponsorlarımız', 'Our sponsors') : t('Kurumları tanıyın', 'Meet the organizations')}${icon()}</a></div><div class="partner-marks">${[...content.sponsors, content.schoolMark, content.frcOrganizer].map(sponsorMark).join('')}</div></div>
+    <div class="partners-layout"><div><h2>${t('Sponsorlarımız', 'Our sponsors')}</h2><a class="text-link" href="/sponsorluk/">${t('Sponsorlarımız', 'Our sponsors')}${icon()}</a></div><div class="partner-marks">${[...content.sponsors, content.schoolMark, content.frcOrganizer].map(sponsorMark).join('')}</div></div>
     <div class="home-support"><div><h3>${t('AIR FORCE’a destek olun', 'Support AIR FORCE')}</h3><p>${t('Malzeme, üretim hizmeti veya yarışma desteği için bizimle iletişime geçin.', 'Get in touch to support the team with materials, manufacturing services or competition costs.')}</p></div><a class="button button-gold" href="/destek-ol/">${t('Sponsor olun', 'Sponsor the team')}</a></div>
   </div></section>
   ${explore.length ? `<section class="section home-explore"><div class="container">

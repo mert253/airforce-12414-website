@@ -371,16 +371,16 @@ test('link icons carry meaning: external, email and back links have one, interna
   }
 });
 
-test('the home sponsor block names what it actually shows, in both languages', () => {
+test('the home sponsor block shows the school and foundation under our sponsors in both languages', () => {
   assert.equal(siteConfig.sponsors.length, 0);
-  assert.match(rendered.get('/'), /Okulumuz ve<br>FRC organizatörü/);
-  assert.match(rendered.get('/en/'), /Our school and<br>FRC organizer/);
-  assert.doesNotMatch(rendered.get('/'), /Sponsorlarımız<br>ve kurumlar/);
+  assert.match(rendered.get('/'), /<h2>Sponsorlarımız<\/h2>/);
+  assert.match(rendered.get('/en/'), /<h2>Our sponsors<\/h2>/);
+  assert.doesNotMatch(rendered.get('/'), /Okulumuz ve<br>FRC organizatörü|Kurumları tanıyın/);
   const previous = siteConfig.sponsors;
   try {
     siteConfig.sponsors = [{ name: 'Örnek A.Ş.', role: 'Destekçi', url: 'https://example.com' }];
     const html = renderPage(readFileSync(resolve(root, 'index.html'), 'utf8'), pages[0]);
-    assert.match(html, /Sponsorlarımız<br>ve kurumlar/);
+    assert.match(html, /<h2>Sponsorlarımız<\/h2>/);
   } finally { siteConfig.sponsors = previous; }
 });
 

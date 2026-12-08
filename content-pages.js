@@ -525,13 +525,9 @@ function sponsorCard(item, t) {
 function sponsors({ content, t }) {
   const organizer = content.frcOrganizer;
   const needs = (Array.isArray(content.sponsorNeeds) ? content.sponsorNeeds : []).filter(need => need?.title);
-  return `${content.sponsors.length ? `<section class="section">
-    <h2 class="section-heading">${t('Takım sponsorları', 'Team sponsors')}</h2>
-    <div class="sponsor-grid">${content.sponsors.map(item => sponsorCard(item, t)).join('')}</div>
-  </section>` : ''}
-  <section class="section">
-    <h2 class="section-heading">${t('Okul ve FRC organizasyonu', 'Our school and FRC organizer')}</h2>
-    <div class="sponsor-grid">${[content.schoolMark, organizer].filter(Boolean).map(item => sponsorCard(item, t)).join('')}</div>
+  return `<section class="section">
+    <h2 class="section-heading">${t('Sponsorlarımız', 'Our sponsors')}</h2>
+    <div class="sponsor-grid">${[...content.sponsors, content.schoolMark, organizer].filter(Boolean).map(item => sponsorCard(item, t)).join('')}</div>
     ${organizer ? `<p class="organization-note">${e(t(`${organizer.name}, Türkiye’deki FRC etkinliklerinin organizatörüdür.`, `${organizer.name} organizes FRC events in Türkiye.`))}</p>` : ''}
   </section>
   <section class="section contact-callout" id="destek">
