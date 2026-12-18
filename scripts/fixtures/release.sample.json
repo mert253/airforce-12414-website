@@ -1,0 +1,67 @@
+{
+  "releaseId": 7,
+  "createdAt": "2026-11-28T09:00:00Z",
+  "articles": [
+    {
+      "articleId": "00000000-0000-4000-8000-000000000001",
+      "slug": "iki-dilli",
+      "category": "Takımdan",
+      "tr": {
+        "versionId": "v-tr-1",
+        "title": "Örnek haber: iki dilli yazı",
+        "summary": "Bu yerel deneme haberi Türkçe ve İngilizce yayımlanır.",
+        "paragraphs": ["Örnek paragraf bir.", "Örnek paragraf iki."],
+        "date": "2026-11-27",
+        "sourceUrl": null,
+        "cover": { "publicPath": "news/iki-dilli-1a2b3c4d.webp", "width": 1600, "height": 1000, "alt": "Örnek kapak görseli" }
+      },
+      "en": {
+        "versionId": "v-en-1",
+        "title": "Sample news: a bilingual post",
+        "summary": "This local test post is published in Turkish and English.",
+        "paragraphs": ["Sample paragraph one.", "Sample paragraph two."],
+        "date": "2026-11-27",
+        "sourceUrl": null,
+        "cover": { "publicPath": "news/iki-dilli-1a2b3c4d.webp", "width": 1600, "height": 1000, "alt": "Sample cover image" }
+      }
+    },
+    {
+      "articleId": "00000000-0000-4000-8000-000000000002",
+      "slug": "sadece-tr",
+      "category": "Özel Günler",
+      "tr": {
+        "versionId": "v-tr-2",
+        "title": "Örnek haber: yalnız Türkçe",
+        "summary": "Bu yerel deneme haberinin İngilizce çevirisi yoktur.",
+        "paragraphs": ["Yalnız Türkçe örnek paragraf."],
+        "date": "2026-11-26",
+        "sourceUrl": "https://www.firstinspires.org/",
+        "cover": { "publicPath": "news/sadece-tr-5e6f7a8b.webp", "width": 1600, "height": 1000, "alt": "Yalnız Türkçe örnek kapak" }
+      },
+      "en": null
+    },
+    {
+      "articleId": "00000000-0000-4000-8000-000000000003",
+      "slug": "teknik-not",
+      "category": "Teknik",
+      "tr": {
+        "versionId": "v-tr-3",
+        "title": "Örnek haber: kapaksız teknik not",
+        "summary": "Bu yerel deneme haberinin kapak görseli yoktur.",
+        "paragraphs": ["Kapaksız örnek paragraf."],
+        "date": "2026-11-25",
+        "sourceUrl": null,
+        "cover": null
+      },
+      "en": {
+        "versionId": "v-en-3",
+        "title": "Sample news: a technical note without a cover",
+        "summary": "This local test post has no cover image.",
+        "paragraphs": ["Sample paragraph without a cover."],
+        "date": "2026-11-25",
+        "sourceUrl": null,
+        "cover": null
+      }
+    }
+  ]
+}

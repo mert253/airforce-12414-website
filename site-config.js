@@ -77,6 +77,8 @@ export const siteConfig = {
   robots: [],
   projects: [],
   resources: [],
+  // Haberler takım panelinden yönetilir ve derlemede yayın paketinden (.release/news.json) gelir.
+  // Bu dizi boş kalmalı: panelde yayımlanmış haber varken burası doluysa derleme hata ile durur.
   news: [],
   videos: [],
 
