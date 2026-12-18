@@ -18,8 +18,14 @@ export async function onRequest({request,env}) {
     const hex = Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,'0')).join('');
     if(hex !== target) return new Response('Bu adres için kurulum kapalı.',{status:403,headers});
     const client = adminClient(env);
-    const {data,error} = await client.from('member_grants').select('member_id').eq('grant','admin').limit(1);
-    if(error || data.length) return new Response('Kurulum kapalı.',{status:409,headers});
+    const key = env.SUPABASE_SECRET_KEY.trim();
+    const fail = (reason)=>new Response('Kurulum denetimi: '+reason,{status:503,headers});
+    if(!/^sb_secret_[A-Za-z0-9_-]+$/.test(key) && !key.startsWith('eyJ'))return fail('sunucu anahtarı biçimi geçersiz');
+    const upstream=await fetch(env.SUPABASE_URL+'/rest/v1/member_grants?select=member_id&grant=eq.admin&limit=1',{headers:{apikey:key,...(key.startsWith('eyJ')?{Authorization:'Bearer '+key}:{})}}).catch(()=>null);
+    if(!upstream)return fail('bağlantı kurulamadı');
+    if(!upstream.ok)return fail('veritabanı HTTP '+upstream.status);
+    const data=await upstream.json();
+    if(!Array.isArray(data) || data.length) return new Response('Kurulum kapalı.',{status:409,headers});
     const result = await client.auth.admin.inviteUserByEmail(email,{redirectTo:site+'/kurulum'});
     if(result.error) {
       const code = String(result.error.code || result.error.status).replace(/[^a-z0-9_]/gi,'').slice(0,60);
