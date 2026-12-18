@@ -136,9 +136,11 @@ test('adding the supplied team photo exposes it in home, team and gallery withou
   try {
     siteConfig.teamPhoto = '';
     const preview = renderPage(readFileSync(resolve(root, 'index.html'), 'utf8'), pages[0]);
-    assert.match(preview, /class="photo-stage photo-stage--empty"><span>[^]*?Takım fotoğrafı<\/span>/);
-    assert.doesNotMatch(preview.match(/<section class="home-photo"[\s\S]*?<\/section>/)[0], /<img/, 'the empty frame needs no image request');
-    assert.doesNotMatch(preview, /data-team-photo/);
+    const englishPreview = renderPage(readFileSync(resolve(root, 'index.html'), 'utf8'), pages.find(page => page.path === '/en/'));
+    for (const html of [preview, englishPreview]) {
+      assert.doesNotMatch(html, /home-photo|photo-stage|team-photo-image|data-team-photo|team-photo-title/);
+    }
+    assert.match(preview, /id="sezon"/);
     assert.doesNotMatch(renderContent('gallery'), /team-photo-placeholder/);
     siteConfig.teamPhoto = '/assets/logo-440.webp'; // Existing local image used only as a test fixture.
     siteConfig.teamPhotoAlt = 'TEST_TEAM_PHOTO';
@@ -370,16 +372,16 @@ test('link icons carry meaning: external, email and back links have one, interna
   }
 });
 
-test('the home sponsor block names what it actually shows, in both languages', () => {
+test('the home sponsor block shows the school and foundation under our sponsors in both languages', () => {
   assert.equal(siteConfig.sponsors.length, 0);
-  assert.match(rendered.get('/'), /Okulumuz ve<br>FRC organizatörü/);
-  assert.match(rendered.get('/en/'), /Our school and<br>FRC organizer/);
-  assert.doesNotMatch(rendered.get('/'), /Sponsorlarımız<br>ve kurumlar/);
+  assert.match(rendered.get('/'), /<h2>Sponsorlarımız<\/h2>/);
+  assert.match(rendered.get('/en/'), /<h2>Our sponsors<\/h2>/);
+  assert.doesNotMatch(rendered.get('/'), /Okulumuz ve<br>FRC organizatörü|Kurumları tanıyın/);
   const previous = siteConfig.sponsors;
   try {
     siteConfig.sponsors = [{ name: 'Örnek A.Ş.', role: 'Destekçi', url: 'https://example.com' }];
     const html = renderPage(readFileSync(resolve(root, 'index.html'), 'utf8'), pages[0]);
-    assert.match(html, /Sponsorlarımız<br>ve kurumlar/);
+    assert.match(html, /<h2>Sponsorlarımız<\/h2>/);
   } finally { siteConfig.sponsors = previous; }
 });
 

@@ -256,6 +256,9 @@ test('sponsor and support pages share needs while preserving institution roles',
       { title: 'Test hizmet', description: 'Üretim desteği' },
     ];
     const sponsors = renderContent('sponsors'), support = renderContent('support');
+    assert.match(sponsors, /<h2 class="section-heading">Sponsorlarımız<\/h2>/);
+    assert.match(renderContent('sponsors', undefined, 'en'), /<h2 class="section-heading">Our sponsors<\/h2>/);
+    assert.doesNotMatch(sponsors, /Okul ve FRC organizasyonu|Takım sponsorları/);
     for (const title of ['Test malzeme', 'Test hizmet']) {
       assert(sponsors.includes(title));
       assert(support.includes(title));
