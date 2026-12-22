@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from 'preact/hooks';
 import { supabase } from '../lib/supabase.js';
 import { apiFetch } from '../lib/api.js';
 import { PENDING_REQUEST, REQUEST_TONES, deskQueues, requestKindLabel } from '../lib/article-state.js';
+import { readAll } from '../lib/read-all.js';
 import { formatIstanbul } from '../lib/format.js';
 import { StatusPill } from '../components/status-pill.js';
 import { POLL_MS } from '../components/publish-card.js';
@@ -41,10 +42,12 @@ async function statuses(ids) {
   return found;
 }
 
-async function loadDesk() {
+// `known` holds the live addresses already asked for: a live request never changes, so a polling
+// round asks only about new ones and about the requests on the screen.
+async function loadDesk(known) {
   const [articles, versions, live, liveRequests, recent, directory] = await Promise.all([
-    supabase.from('articles').select('id, slug'),
-    supabase.from('article_versions').select('id, article_id, lang, number, status, title, author_id, updated_at, cover_asset_id, cover_alt'),
+    readAll((from, to) => supabase.from('articles').select('id, slug').order('id').range(from, to)),
+    readAll((from, to) => supabase.from('article_versions').select('id, article_id, lang, number, status, title, author_id, updated_at, cover_asset_id, cover_alt').order('id').range(from, to)),
     supabase.from('desired_live').select('article_id, lang, version_id'),
     supabase.from('publish_requests').select('id, article_id, lang, version_id')
       .eq('kind', 'publish').eq('status', 'live').order('id', { ascending: false }).limit(200),
@@ -62,9 +65,10 @@ async function loadDesk() {
   }
 
   const pages = liveRequestIds(live.data, liveRequests.data || []);
-  const found = await statuses([...new Set([...recent.data.map((row) => row.id), ...pages.keys()])]);
+  const found = await statuses([...new Set([...recent.data.map((row) => row.id), ...[...pages.keys()].filter((id) => !known.has(id))])]);
+  for (const id of pages.keys()) if (found.get(id)?.liveUrl) known.set(id, found.get(id).liveUrl);
   const liveUrls = {};
-  for (const [requestId, page] of pages) if (found.get(requestId)?.liveUrl) liveUrls[page] = found.get(requestId).liveUrl;
+  for (const [requestId, page] of pages) if (known.has(requestId)) liveUrls[page] = known.get(requestId);
   const requests = recent.data.map((row) => ({ ...row, ...(found.get(row.id) ? { status: found.get(row.id).status } : {}) }));
   const messages = Object.fromEntries([...found.values()].map((row) => [row.id, row.message]));
 
@@ -105,6 +109,7 @@ export function NewsDeskScreen() {
   const [round, setRound] = useState(0);
   const [stale, setStale] = useState(false);
   const loaded = useRef(false);
+  const known = useRef(new Map());
 
   // The first load failing is an error; a failed polling round keeps the last data, shows a
   // non-blocking warning and tries again at the next round.
@@ -112,7 +117,7 @@ export function NewsDeskScreen() {
     let stopped = false;
     let timer = null;
     const again = () => { timer = setTimeout(() => setRound((value) => value + 1), POLL_MS); };
-    loadDesk().then((next) => {
+    loadDesk(known.current).then((next) => {
       if (stopped) return;
       loaded.current = true;
       setDesk(next);

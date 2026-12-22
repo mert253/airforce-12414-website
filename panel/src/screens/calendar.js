@@ -68,13 +68,11 @@ export function CalendarScreen({ profile }) {
             const cancelled = Boolean(meeting.cancelled_at);
             const answer = state.rsvps[meeting.id];
             return html`
-              <li class=${`row${cancelled ? ' row-struck' : ''}`} key=${meeting.id}>
+              <li class=${`row when-row${cancelled ? ' row-struck' : ''}`} key=${meeting.id}>
+                <span class="row-when cal-time">${meetingTimeRange(meeting.starts_at, meeting.ends_at)}</span>
                 <div class="row-main">
                   <a class="row-title" href=${`/panel/takvim/${meeting.id}/`}>${meeting.title}</a>
-                  <span class="row-meta">
-                    <span class="cal-time">${meetingTimeRange(meeting.starts_at, meeting.ends_at)}</span>
-                    <span aria-hidden="true"> · </span><span class="sr-only">, </span>${meeting.location}
-                  </span>
+                  <span class="row-meta">${meeting.location}</span>
                   ${cancelled
                     ? html`
                       <span class="row-meta"><${StatusPill} tone="danger">İptal edildi<//></span>

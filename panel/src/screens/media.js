@@ -4,6 +4,7 @@
 import { html } from 'htm/preact';
 import { useEffect, useState } from 'preact/hooks';
 import { supabase } from '../lib/supabase.js';
+import { apiFetch } from '../lib/api.js';
 import { formatIstanbul } from '../lib/format.js';
 import { MEDIA_COLUMNS as COLUMNS, uploadErrorMessage, uploadImage } from '../lib/media-upload.js';
 import {
@@ -87,7 +88,9 @@ function AssetCard({ asset, usage, titles, names, grants, onSaved }) {
   const locked = options.some((option) => option.disabled);
   const consentLocked = asset.visibility === 'approved_external' && !canApproveExternal(grants);
   const live = liveUsages(usage, asset.id);
-  const warn = needsLiveWarning(asset.visibility, form.visibility, live);
+  // Before the change and for as long as a live article still names the photo.
+  const warn = needsLiveWarning(asset.visibility, form.visibility, live)
+    || (live.length > 0 && asset.visibility !== 'approved_external');
   const update = (key) => (value) => { setSuccess(null); setForm((current) => ({ ...current, [key]: value })); };
 
   async function save(event) {
@@ -101,8 +104,17 @@ function AssetCard({ asset, usage, titles, names, grants, onSaved }) {
     const { data, error: failure } = await supabase.from('media_assets').update(patch).eq('id', asset.id).select(COLUMNS).single();
     setBusy(false);
     if (failure) { setError(mediaErrorMessage(failure)); return; }
-    setSuccess('Kaydedildi.');
     onSaved(data);
+    if (live.length > 0 && asset.visibility === 'approved_external' && data.visibility !== 'approved_external') {
+      try {
+        await apiFetch('/api/panel/media-withdrawn', { method: 'POST', body: { assetId: asset.id } });
+        setSuccess('Onay kaldırıldı. Site yeniden derleniyor; fotoğraf birkaç dakika içinde haberden kalkar.');
+      } catch (refused) {
+        setError(`Onay kaldırıldı ama fotoğraf hâlâ sitede olabilir. ${refused.message}`);
+      }
+      return;
+    }
+    setSuccess('Kaydedildi.');
   }
 
   return html`
@@ -135,7 +147,7 @@ function AssetCard({ asset, usage, titles, names, grants, onSaved }) {
           ${locked && html`<p class="field-hint" id=${`${id}-visibility-hint`}>${CONSENT_REASON}</p>`}
         </div>
         <${Field} id=${`${id}-consent`} label="Okul onay kaydı (referans)" autocomplete="off" maxLength=${120}
-          hint="Belgeyi yüklemeyin; yalnız okul kaydının numarasını yazın."
+          hint=${consentLocked ? CONSENT_REASON : 'Belgeyi yüklemeyin; yalnız okul kaydının numarasını yazın.'}
           readOnly=${consentLocked} value=${form.consentRef} onInput=${update('consentRef')} />
         <${Field} id=${`${id}-credit`} label="Görsel kaynağı" autocomplete="off" maxLength=${200}
           value=${form.credit} onInput=${update('credit')} />

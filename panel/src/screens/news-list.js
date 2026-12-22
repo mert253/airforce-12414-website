@@ -3,6 +3,7 @@
 import { html } from 'htm/preact';
 import { useEffect, useState } from 'preact/hooks';
 import { supabase } from '../lib/supabase.js';
+import { readAll } from '../lib/read-all.js';
 import { formatIstanbul } from '../lib/format.js';
 import { EMPTY_FILTERS, LANGUAGE_TONES, buildNewsRows, filterNewsRows } from '../lib/article-state.js';
 import { StatusPill } from '../components/status-pill.js';
@@ -47,21 +48,23 @@ export function NewsListScreen({ profile }) {
   const [names, setNames] = useState({});
   const [loadError, setLoadError] = useState(null);
   const [filters, setFilters] = useState(readFilters);
+  const [attempt, setAttempt] = useState(0);
   const canWrite = ['author', 'publisher'].some((grant) => profile.grants.includes(grant));
 
   useEffect(() => {
+    setLoadError(null);
     Promise.all([
-      supabase.from('articles').select('id, slug, category, created_by, created_at'),
-      supabase.from('article_versions').select('id, article_id, lang, number, status, title, author_id, updated_at'),
+      readAll((from, to) => supabase.from('articles').select('id, slug, category, created_by, created_at').order('id').range(from, to)),
+      readAll((from, to) => supabase.from('article_versions').select('id, article_id, lang, number, status, title, author_id, updated_at').order('id').range(from, to)),
       supabase.from('desired_live').select('article_id, lang, version_id'),
       supabase.rpc('member_directory'),
     ]).then(([articles, versions, live, directory]) => {
-      if (articles.error || versions.error) { setLoadError('Haberler okunamadı. Sayfayı yenileyip tekrar deneyin.'); return; }
+      if (articles.error || versions.error) { setLoadError('Haberler okunamadı. Bağlantınızı kontrol edip tekrar deneyin.'); return; }
       // desired_live is readable by author | publisher only; others see no "yayında" state.
       setRows(buildNewsRows(articles.data || [], versions.data || [], live.error ? [] : live.data || []));
       setNames(Object.fromEntries((directory.data || []).map((member) => [member.id, member.display_name])));
-    });
-  }, []);
+    }).catch(() => setLoadError('Haberler okunamadı. Bağlantınızı kontrol edip tekrar deneyin.'));
+  }, [attempt]);
 
   function change(key) {
     return (value) => setFilters((current) => {
@@ -93,7 +96,11 @@ export function NewsListScreen({ profile }) {
         Çevirisi eksik
       </label>
     </section>
-    ${loadError && html`<p class="form-message is-error" role="alert">${loadError}</p>`}
+    ${loadError && html`
+      <section class="card" role="alert">
+        <p class="card-text">${loadError}</p>
+        <button type="button" class="button button-primary" onClick=${() => setAttempt((n) => n + 1)}>Tekrar dene</button>
+      </section>`}
     ${!rows && !loadError && html`<p class="card-text muted" role="status">Haberler yükleniyor…</p>`}
     ${rows && html`
       <p class="sr-status" role="status">${shown.length} haber</p>

@@ -1,7 +1,7 @@
 // /panel/uyeler/ — admin only: add members with a first password, set passwords, and manage
 // members (status, grants, subteams). The server checks every action again.
 import { html } from 'htm/preact';
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { apiFetch } from '../lib/api.js';
 import { Field, FormMessage } from '../components/field.js';
 import { StatusPill } from '../components/status-pill.js';
@@ -165,6 +165,15 @@ function MemberRow({ member, subteams, selfId, onSaved }) {
   const nameId = `member-${member.id}`;
   const active = member.status === 'active';
   const self = member.id === selfId;
+  const editButton = useRef(null);
+  const passwordButton = useRef(null);
+  const returnTo = useRef(null);
+  // Closing an editor gives the focus back to the button that opened it.
+  useEffect(() => {
+    if (editing || settingPassword || !returnTo.current) return;
+    returnTo.current.current?.focus();
+    returnTo.current = null;
+  }, [editing, settingPassword]);
 
   // Closing one's own account locks the admin out of the panel: ask first.
   function toggleStatus() {
@@ -188,6 +197,7 @@ function MemberRow({ member, subteams, selfId, onSaved }) {
   function startEdit() {
     setDraft({ grants: member.grants, subteams: member.subteams });
     setError(null);
+    returnTo.current = editButton;
     setEditing(true);
   }
 
@@ -219,11 +229,11 @@ function MemberRow({ member, subteams, selfId, onSaved }) {
         `
         : html`
           <div class="row-actions">
-            <button type="button" class="button button-secondary" aria-describedby=${nameId} onClick=${startEdit}>Düzenle</button>
+            <button type="button" class="button button-secondary" ref=${editButton} aria-describedby=${nameId} onClick=${startEdit}>Düzenle</button>
             <button type="button" class="button button-secondary" aria-describedby=${nameId} disabled=${busy}
               onClick=${toggleStatus}>${active ? 'Kapat' : 'Aç'}</button>
-            <button type="button" class="button button-secondary" aria-describedby=${nameId}
-              onClick=${() => { setNotice(null); setSettingPassword(true); }}>Şifre belirle</button>
+            <button type="button" class="button button-secondary" ref=${passwordButton} aria-describedby=${nameId}
+              onClick=${() => { setNotice(null); returnTo.current = passwordButton; setSettingPassword(true); }}>Şifre belirle</button>
           </div>
         `)}
       <${FormMessage} error=${error} success=${notice} />
@@ -240,9 +250,12 @@ export function MembersScreen({ profile, subteams }) {
   const [members, setMembers] = useState(null);
   const [loadError, setLoadError] = useState(null);
 
+  const [attempt, setAttempt] = useState(0);
+
   useEffect(() => {
+    setLoadError(null);
     apiFetch('/api/panel/members').then(setMembers).catch((failure) => setLoadError(failure.message));
-  }, []);
+  }, [attempt]);
 
   const added = (member) => setMembers((list) => [...(list || []), member]
     .sort((a, b) => a.displayName.localeCompare(b.displayName, 'tr')));
@@ -252,7 +265,11 @@ export function MembersScreen({ profile, subteams }) {
     <header class="screen-heading">
       <h1 class="screen-title" tabindex="-1">Üyeler</h1>
     </header>
-    ${loadError && html`<p class="form-message is-error" role="alert">${loadError}</p>`}
+    ${loadError && html`
+      <section class="card" role="alert">
+        <p class="card-text">${loadError}</p>
+        <button type="button" class="button button-primary" onClick=${() => setAttempt((n) => n + 1)}>Tekrar dene</button>
+      </section>`}
     <div class="members-layout">
       <div class="members-side">
         <${AddMemberForm} subteams=${subteams} onCreated=${added} />

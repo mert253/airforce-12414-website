@@ -108,6 +108,7 @@ const ERRORS = {
   cover_not_approved: COVER_NOT_APPROVED,
   invalid_transition: 'Bu sürümün durumu değişmiş. Sayfayı yenileyin.',
   version_immutable: 'Bu sürüm artık düzenlenemez.',
+  category_locked: 'Yayındaki haberin kategorisini yalnız yayın sorumlusu değiştirebilir.',
   slug_locked: 'Yayındaki haberin adresi değiştirilemez.',
 };
 
@@ -242,8 +243,11 @@ export function deskQueues({ articles, versions, live, covers = {}, requests = [
     const problems = [];
     if (liveId(id, 'tr') && !liveId(id, 'en')) problems.push('TR yayında, EN yok.');
     for (const lang of ['tr', 'en']) {
-      const version = shownVersion(entry[lang], liveId(id, lang));
-      if (!version?.cover_asset_id || version.status === 'superseded') continue;
+      const versions = entry[lang].filter((item) => !['draft', 'changes_requested'].includes(item.status));
+      const version = shownVersion(versions, liveId(id, lang));
+      // A draft is still being written; the review itself lists what it lacks.
+      const settled = version && (['in_review', 'approved'].includes(version.status) || version.id === liveId(id, lang));
+      if (!settled || !version.cover_asset_id) continue;
       if (covers[version.cover_asset_id] !== 'approved_external') problems.push(`${LANG_CODES[lang]} kapak fotoğrafı dış yayına onaylı değil.`);
       if (blank(version.cover_alt)) problems.push(`${LANG_CODES[lang]} kapak alternatif metni eksik.`);
     }

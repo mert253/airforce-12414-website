@@ -116,13 +116,11 @@ export function BlockersScreen({ profile, subteamNames = {} }) {
         ${week.map((task) => {
           const info = dueInfo(task.due_date, today);
           return html`
-            <li class="row" key=${task.id}>
+            <li class="row when-row" key=${task.id}>
+              <span class=${`row-when${info.overdue ? ' is-late' : ''}`}>${info.dueLabel}</span>
               <div class="row-main">
                 <a class="row-title" href=${`/panel/islerim/${task.id}/`}>${task.title}</a>
-                <span class="row-meta">
-                  ${teamName(task.subteam)} · ${names[task.owner_id] || 'Ayrılmış üye'} · ${statusLabel(task.status)}
-                  <${StatusPill} tone=${info.overdue ? 'danger' : 'off'}>${info.dueLabel}<//>
-                </span>
+                <span class="row-meta">${teamName(task.subteam)} · ${names[task.owner_id] || 'Ayrılmış üye'} · ${statusLabel(task.status)}</span>
               </div>
             </li>
           `;

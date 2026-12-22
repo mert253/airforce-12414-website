@@ -264,8 +264,7 @@ test('member: Bugün overview links on, İşlerim search finds the seeded task w
   await page.goto('/panel/');
   await expect(page.getByRole('heading', { level: 1, name: 'Bugün' })).toBeVisible();
   await expect(page.getByRole('list', { name: 'Günün özeti' })).toContainText('Açık işim');
-  await expect(page.locator('.today-actions').getByRole('link', { name: 'Takvimi aç' })).toHaveAttribute('href', '/panel/takvim/');
-  await page.locator('.today-actions').getByRole('link', { name: 'İşlerime git' }).click();
+  await page.getByRole('navigation', { name: 'Alt menü' }).getByRole('link', { name: 'İşlerim' }).click();
   await expect(page).toHaveURL(/\/panel\/islerim\/$/);
 
   const task = page.getByRole('link', { name: 'Deneme kablo planı' });

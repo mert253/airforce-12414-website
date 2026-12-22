@@ -93,9 +93,9 @@ export function MyWorkScreen({ profile, subteamNames = {} }) {
   return html`
     ${heading}
     <section class="card work-filters" aria-label="Filtre">
-      <div class="work-tabs" role="group" aria-label="Görev listesi">
+      <div class="view-tabs" role="group" aria-label="Görev listesi">
         ${visibleTabs.map((key) => html`
-          <button type="button" class=${`button ${key === current ? 'button-primary' : 'button-secondary'}`}
+          <button type="button" class="view-tab"
             aria-pressed=${key === current} onClick=${() => setTab(key)}>${TAB_LABELS[key]} (${tabs[key].length})</button>
         `)}
       </div>
@@ -112,7 +112,7 @@ export function MyWorkScreen({ profile, subteamNames = {} }) {
         <//>
       </div>
       <div class="work-filter-foot">
-        <button type="button" class=${`button ${overdueOnly ? 'button-primary' : 'button-secondary'}`}
+        <button type="button" class="button button-secondary button-toggle"
           aria-pressed=${overdueOnly} onClick=${() => setOverdueOnly((value) => !value)}>Gecikmiş (${lateCount})</button>
         <p class="card-text muted work-count" role="status">${list.length} iş listeleniyor</p>
         ${filtered && html`<button type="button" class="button button-secondary" onClick=${clear}>Filtreyi temizle</button>`}
@@ -136,12 +136,12 @@ export function MyWorkScreen({ profile, subteamNames = {} }) {
             ${list.map((task) => {
               const due = task.status === 'done' ? { overdue: false, dueLabel: '' } : dueInfo(task.due_date, today);
               return html`
-                <li class=${`row${due.overdue ? ' is-overdue' : ''}`} key=${task.id}>
+                <li class="row when-row" key=${task.id}>
+                  <span class=${`row-when${due.overdue ? ' is-late' : due.dueLabel ? '' : ' is-empty'}`}>${due.dueLabel || (task.status === 'done' ? 'Bitti' : 'Tarih yok')}</span>
                   <div class="row-main">
                     <a class="row-title" href=${`/panel/islerim/${task.id}/`}>${task.title}</a>
                     <span class="row-meta">
                       <${StatusPill} tone=${task.status === 'waiting' ? 'warn' : task.status === 'done' ? 'ok' : 'neutral'}>${statusLabel(task.status)}<//>
-                      ${due.dueLabel && html` <${StatusPill} tone=${due.overdue ? 'danger' : 'off'}>${due.dueLabel}<//>`}
                     </span>
                     <span class="row-meta">${subteamNames[task.subteam] || task.subteam}${current === 'mine' ? '' : ` · ${names[task.owner_id] || 'Sorumlu'}`}</span>
                   </div>

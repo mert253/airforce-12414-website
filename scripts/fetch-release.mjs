@@ -84,7 +84,8 @@ async function fromSupabase(baseUrl, key) {
   try { snapshot = await response.json(); }
   catch { fail('yayın paketi JSON değil'); }
   checked(snapshot, 'yayın paketi');
-  clearCovers();
+  // Every cover is read before the folder changes: a failed download leaves the last good set in place.
+  const covers = new Map();
   for (const path of coverPaths(snapshot)) {
     const cover = await request(`${base}/storage/v1/object/public/media-public/${path}`, {}, `kapak ${path}`, { allowMissing: true });
     if (!cover) {
@@ -94,8 +95,10 @@ async function fromSupabase(baseUrl, key) {
     }
     const bytes = Buffer.from(await cover.arrayBuffer());
     if (!bytes.length) fail(`kapak ${path} boş`);
-    writeFileSync(join(coverDir, basename(path)), bytes);
+    covers.set(basename(path), bytes);
   }
+  clearCovers();
+  for (const [name, bytes] of covers) writeFileSync(join(coverDir, name), bytes);
   return snapshot;
 }
 

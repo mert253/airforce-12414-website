@@ -42,7 +42,7 @@ const TIMEOUT_MS = 10_000;
 
 // POST to the generic build hook, no body, at most 10 s. Never logs or returns the URL: any failure (a timeout too) is
 // reduced to false.
-async function triggerBuild(hookUrl, fetchImpl) {
+export async function triggerBuild(hookUrl, fetchImpl) {
   if (!hookUrl) return false;
   try {
     const response = await fetchImpl(hookUrl, { method: 'POST', cache: 'no-store', signal: AbortSignal.timeout(TIMEOUT_MS) });
@@ -113,8 +113,8 @@ export async function checkInFlight(admin, env, now = new Date(), {
 
   let error = null;
   if (result.state === 'failed') {
-    const [problem] = result.problems;
-    error = problem === 'unexpected_release' ? problem : `live_mismatch:${problem}`;
+    // Every page that is wrong, so one look at the desk is enough.
+    error = result.problems.includes('unexpected_release') ? 'unexpected_release' : `live_mismatch:${result.problems.join(', ')}`;
   } else if (releaseTimedOut(release, now)) {
     error = 'build_timeout';
   }

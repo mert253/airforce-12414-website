@@ -181,7 +181,7 @@ export function buildContentRoutes(data = content, lang = 'tr') {
     impact: !routable(data.projects).length,
     resources: !publicResources(data.resources).length,
     events: !publishedRecords(data.events).filter(item => String(item.title || '').trim()).length,
-    news: !routable(data.news).length,
+    news: !routable(data.news).filter(item => availableIn(item, lang)).length,
     gallery: !allPhotos(data, t).length && !publicVideos(data.videos).length && !eventAlbums(data).length,
     projectGallery: !projectAlbums(data.projects).length,
   };

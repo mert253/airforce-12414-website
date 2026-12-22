@@ -20,8 +20,10 @@ export function NewsPreview({ lang, item }) {
     return () => window.removeEventListener('message', onMessage);
   }, []);
 
+  // `item` is a new object at every render; only a change in its content is worth a redraw.
+  const content = JSON.stringify(item);
   const send = () => frame.current?.contentWindow?.postMessage({ type: 'af-preview', lang, item }, location.origin);
-  useEffect(() => { if (ready) send(); }, [ready, lang, item]);
+  useEffect(() => { if (ready) send(); }, [ready, lang, content]);
 
   const width = WIDTHS.find(([id]) => id === size)[2];
   return html`

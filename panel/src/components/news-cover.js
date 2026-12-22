@@ -12,6 +12,7 @@ import { StatusPill } from './status-pill.js';
 
 const TONES = { team: 'off', review: 'warn', approved_external: 'ok' };
 const SIGNED_SECONDS = 600;
+const LIBRARY_PAGE = 24;
 
 // The cover row and a short-lived signed URL for it (the bucket is private).
 export function useCover(assetId) {
@@ -47,15 +48,27 @@ export function CoverSummary({ cover }) {
 
 export function CoverField({ idPrefix, profile, assetId, alt, cover, onChange }) {
   const [library, setLibrary] = useState(null);
+  const [more, setMore] = useState(false);
+  const [loading, setLoading] = useState(false);
   const [credit, setCredit] = useState('');
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
 
+  // Thumbnails, newest first, one page at a time; the bucket is private, so each gets a signed URL.
   async function openLibrary() {
+    setLoading(true);
+    setError(null);
+    const from = library?.length || 0;
     const { data, error: failure } = await supabase.from('media_assets')
-      .select('id, width, height, visibility, created_at').order('created_at', { ascending: false }).limit(100);
-    if (failure) setError('Görseller okunamadı.');
-    else setLibrary(data || []);
+      .select('id, private_path, width, height, visibility, created_at').order('created_at', { ascending: false }).order('id')
+      .range(from, from + LIBRARY_PAGE - 1);
+    if (failure) { setError('Görseller okunamadı. Tekrar deneyin.'); setLoading(false); return; }
+    const signed = data.length === 0 ? { data: [] }
+      : await supabase.storage.from('media-private').createSignedUrls(data.map((asset) => asset.private_path), SIGNED_SECONDS);
+    const urls = new Map((signed.data || []).map((item) => [item.path, item.signedUrl]));
+    setLibrary([...(library || []), ...data.map((asset) => ({ ...asset, url: urls.get(asset.private_path) || '' }))]);
+    setMore(data.length === LIBRARY_PAGE);
+    setLoading(false);
   }
 
   async function upload(event) {
@@ -90,22 +103,24 @@ export function CoverField({ idPrefix, profile, assetId, alt, cover, onChange })
           disabled=${busy} onChange=${upload} />
       </div>
       ${busy && html`<p class="sr-status" role="status">Görsel hazırlanıyor…</p>`}
-      ${library === null
-        ? html`<button type="button" class="button button-secondary news-cover-library" onClick=${openLibrary}>Kayıtlı görsellerden seç</button>`
-        : html`
-          <div class="field">
-            <label class="field-label" for=${`${idPrefix}-pick`}>Kayıtlı görsel</label>
-            <select class="field-input" id=${`${idPrefix}-pick`} value=${assetId || ''}
-              onChange=${(event) => onChange({ cover_asset_id: event.currentTarget.value || null })}>
-              <option value="">Kapak yok</option>
-              ${library.map((asset) => html`
-                <option value=${asset.id}>
-                  ${asset.width} × ${asset.height} · ${VISIBILITY_LABELS[asset.visibility]} · ${formatIstanbul(asset.created_at, 'date')}
-                </option>
-              `)}
-            </select>
-          </div>
-        `}
+      ${library && library.length === 0 && html`<p class="field-hint">Kayıtlı görsel yok.</p>`}
+      ${library && library.length > 0 && html`
+        <ul class="cover-library" aria-label="Kayıtlı görseller">
+          ${library.map((asset) => html`
+            <li key=${asset.id}>
+              <button type="button" class="cover-choice" aria-pressed=${asset.id === assetId ? 'true' : 'false'}
+                onClick=${() => onChange({ cover_asset_id: asset.id })}>
+                <img src=${asset.url} alt="" width=${asset.width} height=${asset.height} loading="lazy" decoding="async" />
+                <span>${formatIstanbul(asset.created_at, 'date')}</span>
+                <span>${VISIBILITY_LABELS[asset.visibility]}</span>
+              </button>
+            </li>
+          `)}
+        </ul>`}
+      ${(library === null || more) && html`
+        <button type="button" class="button button-secondary news-cover-library" disabled=${loading} onClick=${openLibrary}>
+          ${library === null ? 'Kayıtlı görsellerden seç' : 'Daha eski görseller'}
+        </button>`}
       ${assetId && html`
         <${Field} id=${`${idPrefix}-alt`} label="Kapak alternatif metni" autocomplete="off" maxLength=${300}
           hint="Görseli göremeyen okur için ne gösterdiğini bir cümleyle yazın." value=${alt}

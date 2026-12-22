@@ -239,3 +239,12 @@ test('deskQueues: review queue, missing checks and recent requests', () => {
   assert.deepEqual(queues.checks[0].live, { tr: true, en: false });
   assert.deepEqual(queues.recent.map((row) => [row.id, row.title, row.statusLabel]), [[5, 'l3 başlık', 'Derleniyor'], [4, 'l2 başlık', 'Yayında']]);
 });
+
+test('deskQueues leaves the covers of unfinished drafts out of the missing checks', () => {
+  const articles = [{ id: 'a1', slug: 'bir' }];
+  const draft = { id: 'd', article_id: 'a1', lang: 'tr', number: 2, status: 'draft', title: 'T', author_id: 'u', updated_at: '2026-12-01T10:00:00Z', cover_asset_id: 'm', cover_alt: '' };
+  assert.deepEqual(deskQueues({ articles, versions: [draft], live: [], covers: { m: 'team' } }).checks, []);
+  const live = { ...draft, id: 'l', number: 1, status: 'approved' };
+  const checks = deskQueues({ articles, versions: [draft, live], live: [{ article_id: 'a1', lang: 'tr', version_id: 'l' }], covers: { m: 'team' } }).checks;
+  assert.ok(checks[0].problems.includes('TR kapak fotoğrafı dış yayına onaylı değil.'));
+});

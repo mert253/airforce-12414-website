@@ -3,7 +3,7 @@
 // matches no row means someone else saved first, and the user's text is never overwritten.
 // Approved or live versions are read-only; "Düzeltme taslağı aç" starts a new draft from them.
 import { html } from 'htm/preact';
-import { useEffect, useMemo, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { supabase } from '../lib/supabase.js';
 import { createAutosave } from '../lib/autosave.js';
 import {
@@ -71,18 +71,31 @@ function Conflict({ fields, onReload }) {
 }
 
 function Paragraphs({ idPrefix, paragraphs, onChange }) {
+  // Each paragraph keeps its own key, so moving or deleting one takes its cursor and height along.
+  const next = useRef(0);
+  const keys = useRef([]);
+  while (keys.current.length < paragraphs.length) keys.current.push((next.current += 1));
+  keys.current.length = paragraphs.length;
   const set = (list) => onChange(list);
+  const moved = (list, index, step) => {
+    const copy = [...list];
+    const [item] = copy.splice(index, 1);
+    copy.splice(index + step, 0, item);
+    return copy;
+  };
   const move = (index, step) => {
-    const list = [...paragraphs];
-    const [item] = list.splice(index, 1);
-    list.splice(index + step, 0, item);
-    set(list);
+    keys.current = moved(keys.current, index, step);
+    set(moved(paragraphs, index, step));
+  };
+  const remove = (index) => {
+    keys.current = keys.current.filter((_, i) => i !== index);
+    set(paragraphs.filter((_, i) => i !== index));
   };
   return html`
     <fieldset class="choice-group news-paragraphs">
       <legend class="field-label">Paragraflar</legend>
       ${paragraphs.map((text, index) => html`
-        <div class="field news-paragraph" key=${index}>
+        <div class="field news-paragraph" key=${keys.current[index]}>
           <label class="field-label" for=${`${idPrefix}-p${index}`}>Paragraf ${index + 1}</label>
           <textarea class="field-input news-textarea" id=${`${idPrefix}-p${index}`} rows="5" value=${text}
             onInput=${(event) => set(paragraphs.map((item, i) => (i === index ? event.currentTarget.value : item)))}></textarea>
@@ -91,7 +104,7 @@ function Paragraphs({ idPrefix, paragraphs, onChange }) {
               aria-label=${`${index + 1}. paragrafı yukarı taşı`}>Yukarı</button>
             <button type="button" class="button button-ghost" disabled=${index === paragraphs.length - 1} onClick=${() => move(index, 1)}
               aria-label=${`${index + 1}. paragrafı aşağı taşı`}>Aşağı</button>
-            <button type="button" class="button button-ghost" onClick=${() => set(paragraphs.filter((_, i) => i !== index))}
+            <button type="button" class="button button-ghost" onClick=${() => remove(index)}
               aria-label=${`${index + 1}. paragrafı sil`}>Sil</button>
           </div>
         </div>
@@ -137,8 +150,19 @@ function DraftForm({ article, version, profile, onReload, onFields }) {
   // Leaving the screen or the tab sends what is pending.
   useEffect(() => {
     const leave = () => { if (document.visibilityState === 'hidden') autosave.flush(); };
+    // Closing the tab before the save has finished asks first.
+    const warn = (event) => {
+      if (Object.keys(autosave.pending).length === 0 && autosave.state !== 'saving') return;
+      autosave.flush();
+      event.preventDefault();
+    };
     document.addEventListener('visibilitychange', leave);
-    return () => { document.removeEventListener('visibilitychange', leave); autosave.flush(); };
+    window.addEventListener('beforeunload', warn);
+    return () => {
+      document.removeEventListener('visibilitychange', leave);
+      window.removeEventListener('beforeunload', warn);
+      autosave.flush();
+    };
   }, [autosave]);
 
   function change(patch) {
@@ -298,7 +322,7 @@ function EmptyLanguage({ article, lang, label, profile, onReload }) {
   `;
 }
 
-function CategoryField({ article, canEdit, onSaved }) {
+function CategoryField({ article, canEdit, locked, onSaved }) {
   const [error, setError] = useState(null);
   async function save(value) {
     setError(null);
@@ -309,10 +333,12 @@ function CategoryField({ article, canEdit, onSaved }) {
   return html`
     <div class="field news-category">
       <label class="field-label" for="news-category-field">Kategori</label>
-      <select class="field-input" id="news-category-field" value=${article.category} disabled=${!canEdit}
+      <select class="field-input" id="news-category-field" value=${article.category} disabled=${!canEdit || locked}
+        aria-describedby=${locked ? 'news-category-hint' : undefined}
         onChange=${(event) => save(event.currentTarget.value)}>
         ${CATEGORIES.map((name) => html`<option value=${name}>${name}</option>`)}
       </select>
+      ${locked && html`<p class="field-hint" id="news-category-hint">Yayındaki haberin kategorisini yalnız yayın sorumlusu değiştirebilir.</p>`}
       <${FormMessage} error=${error} />
     </div>
   `;
@@ -430,6 +456,7 @@ export function NewsEditorScreen({ params, profile }) {
       </section>`}
     <section class="card news-article-bar">
       <${CategoryField} article=${article} canEdit=${canEditArticle}
+        locked=${canEditArticle && !has(profile, 'publisher') && Object.values(data.live).some(Boolean)}
         onSaved=${(category) => setData((value) => ({ ...value, article: { ...value.article, category } }))} />
     </section>
     <div class="news-tabs" role="tablist" aria-label="Dil" onKeyDown=${onKey}>

@@ -101,6 +101,19 @@ Bir haber hemen kalkmalı ve panel çalışmıyorsa (önce panelde `Yayından ka
 - **Yayın sırası (bir kez):** `20270113000100_admin_mfa_status` → panel kodu → bütün yöneticiler 2FA kurar ve girebildiğini söyler → `20270113000200_admin_mfa_enforce`. Son göç önce uygulanırsa yöneticiler panelin dışında kalır.
 - Acil geri alma: `20270113000200` göçündeki işlev, `and not app.mfa_required()` satırı olmadan yeniden oluşturulur.
 
+## Sezon devri
+
+Sezon değişince eski sezonun üyeleri panele giremez. Veritabanı, yeni sezonda etkin bir yönetici kalmıyorsa değişikliği `last_admin` hatasıyla reddeder. Bu yüzden sezon ve en az bir yönetici aynı işlemde taşınır (Supabase SQL Editor, önce staging):
+
+```sql
+begin;
+update public.settings set value = '2028' where key = 'current_season';
+update public.members set season = 2028 where email = '<yönetici e-postası>';
+commit;
+```
+
+Devam eden diğer üyelerin e-postaları da aynı `update` satırına eklenir (`where email in (...)`). Unutulan bir üyeyi yönetici `Üyeler` ekranında **Kapat**, ardından **Aç** ile yeni sezona alır.
+
 ## Gizli değerlerin yenilenmesi
 
 Bir gizli değer sızarsa (commit'e, ekran görüntüsüne, sohbete girerse) beklemeden yenilenir:

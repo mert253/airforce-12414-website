@@ -3,6 +3,7 @@
 import { HttpError, json, readJson } from '../lib/http.js';
 import { requireMember } from '../lib/auth.js';
 import { adminClient } from '../lib/supabase.js';
+import { refuseLeaked } from '../lib/leaked-password.js';
 import { badRequest, failOn, isUuid, parsePassword } from '../lib/member-input.js';
 
 export function parsePasswordChange(body) {
@@ -18,6 +19,7 @@ export async function POST(request, env, deps = {}) {
   const { data: member, error } = await admin.from('members').select('id, email').eq('id', memberId).maybeSingle();
   failOn(error);
   if (!member) throw new HttpError(404, 'member_not_found', 'Üye bulunamadı.');
+  await refuseLeaked(password, deps.fetchImpl);
 
   const updated = await admin.auth.admin.updateUserById(memberId, { password });
   if (updated.error) {

@@ -2,7 +2,7 @@
 // list after the meeting, cancel (reason required), and decisions with an optional task.
 // Members never see other people's answers; RLS returns only the rows the viewer may read.
 import { html } from 'htm/preact';
-import { useEffect, useState } from 'preact/hooks';
+import { useEffect, useRef, useState } from 'preact/hooks';
 import { supabase } from '../lib/supabase.js';
 import { formatIstanbul } from '../lib/format.js';
 import { StatusPill } from '../components/status-pill.js';
@@ -139,6 +139,8 @@ function DecisionForm({ meeting, profile, subteams, directory, onAdded }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const set = (field) => (value) => setForm((current) => ({ ...current, [field]: value }));
+  // A task opened by a try whose decision then failed: the next try links it instead of opening another.
+  const openedTask = useRef(null);
 
   async function submit(event) {
     event.preventDefault();
@@ -150,14 +152,15 @@ function DecisionForm({ meeting, profile, subteams, directory, onAdded }) {
     setError('');
     if (Object.keys(found).length > 0) return;
     setBusy(true);
-    let taskId = null;
-    if (form.openTask) {
+    let taskId = form.openTask ? openedTask.current : null;
+    if (form.openTask && !taskId) {
       const { data, error: taskError } = await supabase.from('tasks').insert({
         title: form.decision.trim().slice(0, 120), subteam: form.subteam, owner_id: form.owner_id,
         done_criteria: form.decision.trim(),
       }).select('id').single();
       if (taskError) { setBusy(false); return setError(errorText(taskError)); }
       taskId = data.id;
+      openedTask.current = taskId;
     }
     const row = {
       meeting_id: meeting.id, decision: form.decision.trim(), rationale: form.rationale.trim() || null,
@@ -169,6 +172,7 @@ function DecisionForm({ meeting, profile, subteams, directory, onAdded }) {
     if (decisionError) {
       return setError(taskId ? `Görev açıldı ama karar kaydedilemedi. ${errorText(decisionError)}` : errorText(decisionError));
     }
+    openedTask.current = null;
     onAdded(data);
     setForm({ decision: '', rationale: '', owner_id: '', revisit_when: '', openTask: false, subteam: firstTeam });
   }

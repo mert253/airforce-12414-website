@@ -34,6 +34,8 @@ import { NewsDeskScreen } from './screens/news-desk.js';
 
 const LOGIN = '/panel/giris/';
 // preact-iso strips trailing slashes from `path`; panel paths are written with one.
+// The page a signed-out visitor asked for (a link in a message, say): opened after the sign-in.
+let wanted = null;
 const withSlash = (path) => (path.endsWith('/') ? path : `${path}/`);
 
 function Loading() {
@@ -61,13 +63,16 @@ function Forbidden() {
 
 function useSubteams(enabled) {
   const [subteams, setSubteams] = useState([]);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
     if (!enabled) return;
     supabase.from('subteams').select('slug, name_tr').order('sort').then(({ data }) => {
+      setFailed(!data);
       if (data) setSubteams(data.map((row) => ({ slug: row.slug, name: row.name_tr })));
     });
-  }, [enabled]);
-  return subteams;
+  }, [enabled, attempt]);
+  return { subteams, failed, retry: () => setAttempt((n) => n + 1) };
 }
 
 // Top bar: the inbox bell. The count is spoken too ("3 okunmamış bildirim"), not only drawn.
@@ -90,7 +95,7 @@ function Bell({ here }) {
 
 function Shell({ profile, here, onSignOut }) {
   const menu = menuFor(profile);
-  const subteams = useSubteams(true);
+  const { subteams, failed: subteamsFailed, retry: retrySubteams } = useSubteams(true);
   const subteamNames = Object.fromEntries(subteams.map((item) => [item.slug, item.name]));
   const isAdmin = profile.grants.includes('admin');
   const isPm = profile.grants.includes('pm');
@@ -120,12 +125,17 @@ function Shell({ profile, here, onSignOut }) {
     <div class="panel-shell">
       <a class="skip-link" href="#main" onClick=${skipToContent}>İçeriğe geç</a>
       <aside class="panel-sidebar">
-        <a class="panel-sidebar-brand" href="/panel/">A.I.R FORCE 12414</a>
+        <a class="panel-sidebar-brand" href="/panel/">A.I.R FORCE <span class="panel-sidebar-number">12414</span></a>
         <p class="panel-sidebar-user">${profile.displayName}</p>
         <${SideNav} menu=${menu} path=${here} onSignOut=${onSignOut} />
       </aside>
       <main class="panel-main" id="main" tabindex="-1" ref=${main}>
         <${Bell} here=${here} />
+        ${subteamsFailed && html`
+          <div class="form-message is-error" role="alert">
+            <p>Alt ekip listesi yüklenemedi; ekip seçimleri eksik görünebilir.</p>
+            <button type="button" class="button-text" onClick=${retrySubteams}>Tekrar dene</button>
+          </div>`}
         <${Router}>
           <${Route} path="/panel" component=${HomeScreen} profile=${profile} subteamNames=${subteamNames} />
           <${Route} path="/panel/islerim" component=${MyWorkScreen} profile=${profile} subteamNames=${subteamNames} />
@@ -142,7 +152,7 @@ function Shell({ profile, here, onSignOut }) {
           <${Route} path="/panel/kaynaklar" component=${ResourcesScreen} profile=${profile} subteams=${subteams} subteamNames=${subteamNames} />
           <${Route} path="/panel/haftalik" component=${WeeklyNoteScreen} profile=${profile} subteamNames=${subteamNames} />
           <${Route} path="/panel/cuma" component=${isPm ? FridayCloseScreen : Forbidden} profile=${profile} subteams=${subteams} subteamNames=${subteamNames} />
-          <${Route} path="/panel/bekleyen"component=${isPm ? BlockersScreen : Forbidden} profile=${profile} subteamNames=${subteamNames} />
+          <${Route} path="/panel/bekleyen" component=${isPm ? BlockersScreen : Forbidden} profile=${profile} subteamNames=${subteamNames} />
           <${Route} path="/panel/diger" component=${MoreScreen} menu=${menu} onSignOut=${onSignOut} />
           <${Route} path="/panel/haberler" component=${canReadNews ? NewsListScreen : Forbidden} profile=${profile} />
           <${Route} path="/panel/haberler/yeni" component=${canWriteNews ? NewArticleScreen : Forbidden} profile=${profile} subteams=${subteams} />
@@ -164,13 +174,21 @@ function Panel() {
   const here = withSlash(path);
   const onLogin = here === LOGIN;
   useEffect(() => {
-    if (session.status === 'signed_out' && !onLogin) route(LOGIN, true);
-    if ((session.status === 'ready' || session.status === 'inactive') && onLogin) route('/panel/', true);
+    if (session.status === 'signed_out' && !onLogin) {
+      wanted = here;
+      route(LOGIN, true);
+    }
+    if ((session.status === 'ready' || session.status === 'inactive') && onLogin) {
+      route(wanted || '/panel/', true);
+      wanted = null;
+    }
   }, [session.status, here]);
 
   async function leave() {
-    await signOut();
+    // Leave the page first: someone else may sign in next and should start at Bugün.
     route(LOGIN, true);
+    await signOut();
+    wanted = null;
   }
 
   if (session.status === 'loading') return html`<${Loading} />`;
