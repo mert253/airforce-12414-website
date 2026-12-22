@@ -8,6 +8,12 @@ Bu kontrol listesi Hacı dalını inceler; canlı ortamın doğrulandığı anla
 - Üye yönetimi ve şifre belirleme yöneticiye, yayımlama yayın sorumlusuna açıktır.
   Sunucu gelen oturumu Supabase ile doğrular, etkin üyeliği ve yetkiyi veritabanından okur.
   Son yönetici yanlışlıkla kaldırılamaz.
+- Yöneticiler şifreden sonra doğrulama uygulamasının kodunu girer; kurulum, telefon kaybı ve
+  yayın sırası [işletim belgesindedir](isletim.md).
+- Oturumu olmayan ziyaretçinin (`anon`) üyelik tablolarında okuma izni yoktur; yalnız
+  yayımlanmış haber paketini okuyabilir.
+- Canlı site, panel ve API yanıtları HSTS gönderir. `main` dalına yalnız PR ile ve `unit`, `db`,
+  `e2e` testleri geçince birleştirilir.
 - Görev, toplantı, yoklama, özel medya ve bildirim erişiminde veritabanı izinleri geçerlidir;
   gizli bir menü tek başına koruma sayılmaz. Bildirim yalnız alıcısına görünür.
 - Haftalık notların iç alanları etkin takım üyelerinin ortak çalışma alanıdır, yalnız alt ekibe
