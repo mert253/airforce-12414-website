@@ -84,9 +84,9 @@ export function InboxScreen() {
     `}
     ${!error && rows === null && html`<p class="muted" role="status">Bildirimler yükleniyor…</p>`}
     ${rows && rows.length > 0 && html`
-      <div class="row-actions" role="group" aria-label="Bildirim görünümü">
+      <div class="view-tabs" role="group" aria-label="Bildirim görünümü">
         ${[['all', `Tümü (${rows.length})`], ['unread', `Okunmamış (${unread})`]].map(([key, label]) => html`
-          <button type="button" class=${`button ${view === key ? 'button-primary' : 'button-secondary'}`}
+          <button type="button" class="view-tab"
             aria-pressed=${view === key} onClick=${() => setView(key)}>${label}</button>
         `)}
       </div>

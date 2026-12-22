@@ -247,8 +247,8 @@ insert into public.desired_live (article_id, lang, version_id) values (tests.id(
 select tests.as_member(tests.member_id('n-yazar@example.test'));
 select throws_ok($$ update public.articles set slug = 'yeni-ad' where id = tests.id('a1') $$,
   'P0001', 'slug_locked', 'slug locked after first publish');
-select lives_ok($$ update public.articles set category = 'Teknik' where id = tests.id('a1') $$,
-  'category can still change after publish');
+select throws_ok($$ update public.articles set category = 'Teknik' where id = tests.id('a1') $$,
+  'P0001', 'category_locked', 'an author cannot change the category after publish');
 select tests.as_member(tests.member_id('n-yazar2@example.test'));
 select is(tests.row_count($$ update public.articles set category = 'Takımdan' where id = tests.id('a1') $$), 0,
   'an author cannot edit another author''s article');

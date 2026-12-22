@@ -17,6 +17,8 @@ import { fridayCue, isFriday, weekStart } from '../lib/weeks.js';
 import { StatusPill } from '../components/status-pill.js';
 
 const RSVP_LABELS = { yes: 'Katılacağım', no: 'Katılamayacağım', maybe: 'Belirsiz' };
+// What the member acts on; the meeting and the announcements sit beside it on a wide screen.
+const MAIN_COLUMN = ['note_missing', 'review_queue', 'cross_team', 'team_waiting', 'my_tasks', 'team_resources'];
 const FAILED = 'İşlem tamamlanamadı. Biraz sonra tekrar deneyin.';
 
 async function loadToday(profile) {
@@ -84,7 +86,7 @@ function MeetingCard({ profile, meetings, rsvps, notices }) {
   }
 
   return html`
-    <section class="card card-next" aria-labelledby="today-meeting">
+    <section class="card" aria-labelledby="today-meeting">
       <p class="screen-kicker">Sıradaki toplantı</p>
       <h2 class="card-title" id="today-meeting"><a href=${`/panel/takvim/${meeting.id}/`}>${meeting.title}</a></h2>
       <p class="card-text">
@@ -119,12 +121,12 @@ function TaskCards({ cards, subteamNames }) {
           const waiting = waitingText(task, subteamNames);
           const evidence = safeHttpsUrl(task.evidence_url);
           return html`
-            <li class="row" key=${task.id}>
+            <li class="row when-row" key=${task.id}>
+              <span class=${`row-when${task.overdue ? ' is-late' : task.dueLabel ? '' : ' is-empty'}`}>${task.dueLabel || 'Tarih yok'}</span>
               <div class="row-main">
                 <a class="row-title" href=${`/panel/islerim/${task.id}/`}>${task.title}</a>
                 <span class="row-meta">
                   <${StatusPill} tone=${task.status === 'waiting' ? 'warn' : 'neutral'}>${statusLabel(task.status)}<//>
-                  ${task.dueLabel && html` <${StatusPill} tone=${task.overdue ? 'danger' : 'off'}>${task.dueLabel}<//>`}
                 </span>
                 ${waiting && html`<span class="row-meta">${waiting}</span>`}
                 ${evidence && html`<a class="row-meta" href=${evidence} target="_blank" rel="noopener noreferrer">${evidenceLabel(evidence)}</a>`}
@@ -196,9 +198,7 @@ function Resources({ list }) {
 
 function CountCard({ id, href, text }) {
   return html`
-    <section class="card home-count" aria-labelledby=${id}>
-      <a class="home-count-link" id=${id} href=${href}>${text}</a>
-    </section>
+    <a class="home-alert" id=${id} href=${href}>${text}</a>
   `;
 }
 
@@ -213,9 +213,7 @@ function ReviewCard() {
   }, []);
   if (count === 0) return null;
   return html`
-    <section class="card home-review" aria-label="Yayın masası">
-      <a class="home-review-link" href="/panel/yayin/">İnceleme bekleyen ${count} haber</a>
-    </section>
+    <a class="home-alert" href="/panel/yayin/">İnceleme bekleyen ${count} haber</a>
   `;
 }
 
@@ -237,9 +235,8 @@ export function HomeScreen({ profile, subteamNames = {} }) {
 
   const heading = (summary) => html`
     <header class="screen-heading today-head">
-      <p class="screen-kicker">A.I.R FORCE</p>
       <h1 class="screen-title" tabindex="-1">Bugün</h1>
-      <p class="card-text muted"><time datetime=${istanbulDate(nowIso)}>${today}</time> · Merhaba, ${profile.displayName}</p>
+      <p class="today-date"><time datetime=${istanbulDate(nowIso)}>${today}</time></p>
       ${summary}
     </header>
   `;
@@ -288,14 +285,18 @@ export function HomeScreen({ profile, subteamNames = {} }) {
         ${nextDue && html`<li class="today-fact">Sıradaki teslim: ${nextDue.dueLabel}</li>`}
         <li class="today-fact">Açık işim: ${cards.length}</li>
       </ul>
-      <div class="row-actions today-actions">
-        <a class="button button-primary" href="/panel/islerim/">İşlerime git</a>
-        <a class="button button-secondary" href="/panel/takvim/">Takvimi aç</a>
-      </div>
   `;
 
+  // Zero is not news: a count card shows only when something waits.
+  const hidden = { cross_team: blocked === 0, team_waiting: waitingInTeams === 0 };
+  const names = homeSections(profile, { taskCount: cards.length, noteMissing: data.missingNotes.length > 0 }).filter((name) => !hidden[name]);
+  const main = names.filter((name) => MAIN_COLUMN.includes(name));
+  const side = names.filter((name) => !MAIN_COLUMN.includes(name));
   return html`
     ${heading(overview)}
-    ${homeSections(profile, { taskCount: cards.length, noteMissing: data.missingNotes.length > 0 }).map((name) => sections[name]())}
+    <div class="today-board">
+      <div class="today-column">${main.map((name) => sections[name]())}</div>
+      <div class="today-column">${side.map((name) => sections[name]())}</div>
+    </div>
   `;
 }

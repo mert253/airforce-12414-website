@@ -125,8 +125,8 @@ export function FridayCloseScreen({ profile, subteams = [], subteamNames = {} })
             <li class="row" key=${slug}><span class="row-title">${subteamNames[slug] || slug}</span>
               <span class="row-meta">Bu haftanın notu eksik</span></li>`)}</ul>`}
     </section>
-    <section class="card home-count" aria-labelledby="close-blockers">
-      <a class="home-count-link" id="close-blockers" href="/panel/bekleyen/">Başka ekibi durduran ${blocked} iş</a>
+    <section aria-labelledby="close-blockers">
+      <a class="home-alert" id="close-blockers" href="/panel/bekleyen/">Başka ekibi durduran ${blocked} iş</a>
     </section>
     <${MergeCard} subteams=${subteams} tasks=${state.tasks} names=${names} onMerged=${() => setAttempt((n) => n + 1)} />
   `;

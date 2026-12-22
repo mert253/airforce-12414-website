@@ -5,6 +5,7 @@
 import { HttpError, json, readJson } from '../lib/http.js';
 import { requireMember } from '../lib/auth.js';
 import { adminClient } from '../lib/supabase.js';
+import { refuseLeaked } from '../lib/leaked-password.js';
 import { createInviteToken } from '../lib/invite-token.js';
 import {
   badRequest, failOn, isUuid, LAST_ADMIN, MEMBER_COLUMNS, memberShape, parseGrants, parseNewMember, parseSubteams,
@@ -24,6 +25,7 @@ export async function POST(request, env, deps = {}) {
     .select('id').eq('email', input.email).maybeSingle();
   failOn(existingError);
   if (existing) throw new HttpError(409, 'member_exists', 'Bu e-posta adresiyle bir üye zaten var.');
+  await refuseLeaked(input.password, deps.fetchImpl);
 
   const { hash } = await createInviteToken();
   const { data: invite, error: inviteError } = await admin.from('invitations').insert({
@@ -37,6 +39,7 @@ export async function POST(request, env, deps = {}) {
   }).select('id').single();
   failOn(inviteError);
 
+  let createdUser = null;
   try {
     const audit = await admin.from('audit_log').insert({
       actor: actor.userId,
@@ -57,15 +60,19 @@ export async function POST(request, env, deps = {}) {
       throw new Error(`auth: ${authResult.error.code || authResult.error.status} ${authResult.error.message}`);
     }
     const userId = found || authResult.data.user.id;
+    if (!found) createdUser = userId;
 
     const accepted = await admin.rpc('accept_invitation', { p_hash: hash, p_email: input.email, p_user: userId });
     failOn(accepted.error, { last_admin: LAST_ADMIN });
+
+    createdUser = null; // the membership exists from here on
 
     const { data, error: readError } = await admin.from('members').select(MEMBER_COLUMNS).eq('id', userId).single();
     failOn(readError);
     return json(memberShape(data), 201);
   } catch (error) {
-    // Never leave a usable invitation behind.
+    // Never leave a usable invitation, or an account without a membership, behind.
+    if (createdUser) await admin.auth.admin.deleteUser(createdUser);
     await admin.from('invitations').update({ revoked_at: new Date().toISOString() }).eq('id', invite.id).is('used_at', null);
     throw error;
   }

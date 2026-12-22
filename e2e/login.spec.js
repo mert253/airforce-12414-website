@@ -103,3 +103,26 @@ test('375px has no horizontal overflow', async ({ page }) => {
   await expect(page.getByRole('listitem').filter({ hasText: ADMIN.email })).toBeVisible();
   await noHorizontalOverflow(page);
 });
+
+test('the page asked for before signing in opens after it; signing out forgets it', async ({ page }) => {
+  await page.goto('/panel/kaynaklar/');
+  await expect(page).toHaveURL(/\/panel\/giris\/$/);
+  await page.getByLabel('E-posta').fill('uye@example.test');
+  await page.getByLabel('Şifre', { exact: true }).fill(ADMIN.password);
+  await page.getByRole('button', { name: 'Giriş yap' }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Kaynaklar' })).toBeVisible();
+  await page.getByRole('button', { name: 'Çıkış yap' }).click();
+  await expect(page).toHaveURL(/\/panel\/giris\/$/);
+  await signIn(page, ADMIN);
+});
+
+test('cancelling a member editor gives the focus back to its button', async ({ page }) => {
+  await signIn(page, ADMIN);
+  await page.goto('/panel/uyeler/');
+  const row = page.getByRole('listitem').filter({ hasText: 'uye@example.test' });
+  for (const name of ['Düzenle', 'Şifre belirle']) {
+    await row.getByRole('button', { name }).click();
+    await row.getByRole('button', { name: 'Vazgeç' }).click();
+    await expect(row.getByRole('button', { name })).toBeFocused();
+  }
+});

@@ -20,7 +20,7 @@ test('due today in Istanbul is not overdue at 23:59 local', () => {
 test('a day later it is overdue by one day', () => {
   const [card] = myTaskCards([task({ due_date: '2027-01-12' })], 'm', new Date('2027-01-13T10:00:00Z'));
   assert.equal(card.overdue, true);
-  assert.equal(card.dueLabel, 'Gecikti · 1 gün');
+  assert.equal(card.dueLabel, '1 gün gecikti');
 });
 
 test('due labels: tomorrow, a later day, two days overdue and no date', () => {
@@ -34,7 +34,7 @@ test('due labels: tomorrow, a later day, two days overdue and no date', () => {
   const label = (id) => cards.find((card) => card.id === id).dueLabel;
   assert.equal(label('a'), 'Yarın');
   assert.equal(label('b'), '20 Ocak');
-  assert.equal(label('c'), 'Gecikti · 2 gün');
+  assert.equal(label('c'), '2 gün gecikti');
   assert.equal(label('d'), '');
 });
 

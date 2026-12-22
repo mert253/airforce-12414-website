@@ -82,6 +82,7 @@ export function PublishCard({ article, lang, versions, live, latestRequest, onSe
   const { candidate, publish, withdraw } = controls;
   const code = CODES[lang];
   const hintId = `publish-${lang}-hint`;
+  const heading = useRef(null);
 
   function open(kind) {
     setError(null);
@@ -102,6 +103,8 @@ export function PublishCard({ article, lang, versions, live, latestRequest, onSe
         error: null, message: null, liveUrl: null,
       }));
       setDialog(null);
+      // The button that opened the dialog is disabled now, so the card's heading takes the focus.
+      setTimeout(() => { if (document.activeElement === document.body) heading.current?.focus(); }, 60);
     } catch (failure) {
       setError(failure.message);
     } finally {
@@ -111,7 +114,7 @@ export function PublishCard({ article, lang, versions, live, latestRequest, onSe
 
   return html`
     <section class="card stack news-publish" aria-label=${`${code} yayın`}>
-      <h2 class="card-title">Yayın</h2>
+      <h2 class="card-title" tabindex="-1" ref=${heading}>Yayın</h2>
       ${publish && (publish.href
         ? html`<a class="button button-primary news-publish-action" href=${publish.href} target="_blank" rel="noopener">${publish.label}</a>`
         : html`<button type="button" class="button button-primary news-publish-action" disabled=${publish.disabled}

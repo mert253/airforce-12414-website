@@ -3,12 +3,16 @@
 export const LOGIN_ERRORS = {
   invalid: 'E-posta ya da şifre hatalı.',
   inactive: 'Üyeliğiniz etkin değil. Takım yöneticisiyle görüşün.',
+  unconfirmed: 'E-posta adresiniz onaylanmamış. Takım yöneticisiyle görüşün.',
+  limited: 'Çok fazla deneme yapıldı. Birkaç dakika bekleyip tekrar deneyin.',
   other: 'Giriş yapılamadı. Bağlantınızı kontrol edip tekrar deneyin.',
 };
 
 export function loginErrorMessage(error) {
   if (!error) return null;
   if (error.code === 'user_banned') return LOGIN_ERRORS.inactive;
+  if (error.code === 'email_not_confirmed') return LOGIN_ERRORS.unconfirmed;
+  if (error.code === 'over_request_rate_limit' || error.status === 429) return LOGIN_ERRORS.limited;
   if (error.code === 'invalid_credentials' || /invalid login credentials/i.test(error.message || '')) return LOGIN_ERRORS.invalid;
   return LOGIN_ERRORS.other;
 }

@@ -104,3 +104,25 @@ test('a member without author or publisher has no Haberler menu item', async ({ 
   await expect(menu.getByRole('link', { name: 'Bugün' })).toBeVisible();
   await expect(menu.getByRole('link', { name: 'Haberler' })).toHaveCount(0);
 });
+
+test('author: paragraphs move with their text, and the library picks a stored photo as cover', async ({ page }) => {
+  await signIn(page, AUTHOR);
+  await createArticle(page, `Deneme e2e ${unique()}`);
+  await page.getByLabel('Paragraf 1').fill('Birinci');
+  await page.getByLabel('Paragraf 2').fill('İkinci');
+  await page.getByRole('button', { name: '1. paragrafı aşağı taşı' }).click();
+  await expect(page.getByLabel('Paragraf 1')).toHaveValue('İkinci');
+  await expect(page.getByLabel('Paragraf 2')).toHaveValue('Birinci');
+  await page.getByRole('button', { name: '1. paragrafı sil' }).click();
+  await expect(page.getByLabel('Paragraf 1')).toHaveValue('Birinci');
+
+  await page.getByLabel('Kapak görseli yükle').setInputFiles('public/assets/pegasus-480.webp');
+  await expect(page.getByLabel('Kapak alternatif metni')).toBeVisible();
+  await page.getByRole('button', { name: 'Kapağı kaldır' }).click();
+  await page.getByRole('button', { name: 'Kayıtlı görsellerden seç' }).click();
+  const photo = page.getByRole('list', { name: 'Kayıtlı görseller' }).getByRole('button').first();
+  await expect.poll(() => photo.locator('img').evaluate((image) => image.naturalWidth)).toBeGreaterThan(0);
+  await photo.click();
+  await expect(photo).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByLabel('Kapak alternatif metni')).toBeVisible();
+});
