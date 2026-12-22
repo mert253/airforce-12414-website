@@ -56,32 +56,17 @@ Kilometre taşları: 8 Oca Plan 02 pilotu biter (9 Oca kickoff) · 24 Oca Plan 0
 
 ## 5. Ertelenen küçük işler
 
-### Güvenlik ve veri
-- Fotoğraf onayı geri alınınca yeniden derleme tetiklenmiyor.
-- Yazar, yayındaki haberin kategorisini incelemesiz değiştirebiliyor.
-- Üye eklemede kayıt başarısız olursa Auth hesabı kalıyor (aynı adresle yeniden eklemek onu kullanır).
-- Üye listesi servis anahtarıyla okunuyor; RLS ikinci katman olarak eklenebilir.
-- `update_member` değişmeyen alanlar için de denetim kaydı yazıyor.
-- Son yönetici koruması sezon devrini kapsamıyor.
-- Yedek betiğinde `SUPABASE_DB_URL` komut satırında görünüyor.
+23 Aralık 2026'da bu listenin çoğu kapatıldı (göç `20270114000100_panel_fixes` ve aynı PR). [sonraki-isler.md](sonraki-isler.md) içindeki ayrıntılar o tarihten öncesini anlatır; geçerli liste buradadır.
 
-### Yayın akışı
-- Temizlik ile yeni paket arasında dar yarış penceresi; pakette yalnız ilk sorun kaydediliyor.
-- `/en/journal/` İngilizce haber yokken de dizinlenebiliyor.
-- Yerelde kapak indirme hatasında `public/assets/news/` yarım kalabiliyor.
+Açık kalanlar:
 
-### Arayüz
-- Editör: `beforeunload` uyarısı, paragraf anahtarları, önizlemenin her çizimde gönderilmesi, görsel seçicide küçük resim, liste sayfalama ve hata yakalama.
-- Medya: canlı kullanım uyarısı kayboluyor; salt okunur onay alanında gerekçe yok.
-- Üyeler: Kaydet/Vazgeç sonrası odak; alt ekip yükleme hatası gösterilmiyor; boş girişte bağlantı hatası metni; girişten sonra derin bağlantı korunmuyor.
-- Yayın masası: turda 200 isteğe kadar okuma; "Eksik kontroller" taslakları da listeliyor; yayından sonra odak `body`'ye düşüyor.
+- Üye listesi yönetici denetiminden sonra servis anahtarıyla okunuyor; RLS ikinci katman olarak eklenebilir.
+- Yedek betiğinde `SUPABASE_DB_URL` komut satırında görünüyor (yalnız yedeği alan bilgisayarda).
+- Temizlik ile yeni yayın paketi arasında dar bir yarış penceresi var; en kötü durumda haber kapaksız yayımlanır.
+- Altbilgi `content-visibility` yüksekliklerini Lighthouse ile yeniden ölç.
+- Kullanılmayan dizinlere pilottan sonra yeniden bak.
 
-### Supabase önerileri
-- 17 RLS kuralında `auth.uid()` → `(select auth.uid())`.
-- 21 yabancı anahtara dizin.
-- `audit_log` için iki SELECT kuralını birleştirme.
-- Kullanılmayan dizinlere pilottan sonra yeniden bakma.
-- Sızdırılmış şifre koruması kapalı (planın gerektirip gerektirmediği doğrulanmalı).
+Şifre belirlenirken sızdırılmış şifre listelerine (Have I Been Pwned) bakılır; şifrenin kendisi dışarı gitmez. Hizmet yanıt vermezse şifre kabul edilir.
 
 ## 6. Belge düzeltmeleri
 
