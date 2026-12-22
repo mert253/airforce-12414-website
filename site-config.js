@@ -225,7 +225,7 @@ export const contentTemplates = {
   award: { status: "draft", year: "", title: "", event: "", url: "" },
   photo: { status: "draft", src: "", alt: "", caption: "", category: "Takım", album: "", width: 1600, height: 1000 },
   video: { status: "draft", title: "", category: "Robot", url: "", thumbnail: "", description: "" },
-  event: { status: "draft", slug: "etkinlik-adi", title: "", summary: "", date: "", startDate: "", endDate: "", location: "", city: "", country: "TR", url: "", program: [], results: [], photos: [], en: { date: "", location: "", summary: "" } },
+  event: { status: "draft", type: "", slug: "etkinlik-adi", title: "", summary: "", audience: "", organizer: "", paragraphs: [], date: "", startDate: "", endDate: "", location: "", city: "", country: "TR", url: "", program: [], results: [], photos: [], en: { date: "", location: "", summary: "" } },
   eventProgramItem: { status: "draft", date: "2027-03-19", time: "", title: "", description: "", en: { title: "", description: "" } },
   eventResult: { status: "draft", label: "", result: "", url: "", en: { label: "", result: "" } },
   faq: { status: "draft", question: "", answer: "" },

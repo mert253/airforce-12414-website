@@ -250,7 +250,7 @@ test('the main menu groups events and the journal under Gündem and drops the ol
   assert.match(home, /<summary>Gündem</);
   assert.match(home, /href="\/etkinlikler\/"/);
   assert.match(home, /href="\/etkinlikler\/ankara-regional\/"/);
-  assert.doesNotMatch(home, /href="\/gunluk\/"/);
+  assert.match(home, /href="\/gunluk\/"/);
   assert.doesNotMatch(home, /<summary>Takımdan</);
   const english = navOf(rendered.get('/en/'));
   assert.match(english, /<summary>News &amp; events</);

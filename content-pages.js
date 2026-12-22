@@ -95,6 +95,10 @@ export function phaseEyebrow(t, event, set = 'season') {
 export function sponsorshipMailto(content, t) {
   return `mailto:${content.email}?subject=${encodeURIComponent(t('AIR FORCE 12414 Sponsorluk', 'AIR FORCE 12414 Sponsorship'))}`;
 }
+// Our own events (workshops, school visits) are not FIRST competitions: no FRC heading, season or organizer.
+const isCommunityEvent = event => event?.type === 'community';
+const eventKind = (event, t) => isCommunityEvent(event) ? t('Takım etkinliği', 'Team event') : t('Yarışma', 'Competition');
+const eventLinkLabel = (event, t) => isCommunityEvent(event) ? t('İlgili bağlantı', 'Related link') : t('FIRST etkinlik sayfası', 'FIRST event page');
 const newestStart = (a, b) => String(b.startDate || '').localeCompare(String(a.startDate || ''));
 function eventAlbums(data) {
   return routable(data.events).sort(newestStart)
@@ -134,7 +138,7 @@ const routes = [
   ['robot', '/robotlar/ilk-robot/', 'İlk robotumuz', 'Robot tanıtımı', 'AIR FORCE #12414 ilk robotu için teknik bilgiler, sezon sonuçları ve medya alanı.'],
   ['impact', '/toplumsal-etki/', 'Toplumsal etki', 'Robotun ötesinde', 'AIR FORCE eğitim, paylaşım ve toplumsal etki projeleri.'],
   ['resources', '/kaynaklar/', 'Kaynaklar', 'Öğren, üret, paylaş', 'AIR FORCE teknik kaynakları: mekanik, elektronik, yazılım, strateji ve takım çalışmaları.'],
-  ['events', '/etkinlikler/', 'Etkinlikler', 'Sezon takvimi', 'AIR FORCE #12414’ün katıldığı FIRST Robotics Competition etkinlikleri: tarih, konum ve resmî bağlantılar.'],
+  ['events', '/etkinlikler/', 'Etkinlikler', 'Sezon takvimi', 'AIR FORCE #12414’ün FIRST Robotics Competition yarışmaları ve takım etkinlikleri: tarih, konum ve fotoğraflar.'],
   ['news', '/gunluk/', 'Haberler', 'AIR FORCE haberleri', 'AIR FORCE #12414 haberleri: takımdan haberler, özel günler, FRC gelişmeleri ve teknik yazılar.'],
   ['gallery', '/galeri/', 'Takım galerisi', 'Takım ve etkinlik fotoğrafları', 'AIR FORCE #12414 takım, atölye ve yarışma fotoğrafları ile videoları.'],
   ['projectGallery', '/proje-galerisi/', 'Proje galerisi', 'Sosyal sorumluluk', 'AIR FORCE #12414 sosyal sorumluluk projelerinin fotoğraf albümleri.'],
@@ -152,7 +156,7 @@ const englishMetadata = {
   robot: ['Our first robot', 'Robot profile', 'Technical information, competition results and media for the first AIR FORCE #12414 robot.'],
   impact: ['Community impact', 'Beyond the robot', 'Education, outreach and community projects by AIR FORCE.'],
   resources: ['Resources', 'Learning and sharing', 'AIR FORCE resources for mechanical design, electronics, software, strategy and team operations.'],
-  events: ['Events', 'Season calendar', 'FIRST Robotics Competition events AIR FORCE #12414 takes part in: dates, venues and official links.'],
+  events: ['Events', 'Season calendar', 'FIRST Robotics Competition events and team activities of AIR FORCE #12414: dates, venues and photos.'],
   news: ['News', 'AIR FORCE news', 'News from AIR FORCE #12414: team news, special days, FRC updates and technical posts.'],
   gallery: ['Team gallery', 'Team and event photos', 'Photos and videos of AIR FORCE #12414 in the workshop and at competitions.'],
   projectGallery: ['Project gallery', 'Community outreach', 'Photo albums from AIR FORCE #12414 community outreach projects.'],
@@ -397,32 +401,40 @@ function events({ content, t }) {
   const undated = items.filter(item => !hasDates(item));
   const row = item => {
     const path = eventPath(item);
-    return `<article class="event-row">${icon('calendar')}<div><h3>${e(item.title)}</h3>${para([item.date, item.location].filter(Boolean).join(' · '))}</div><div class="entry-actions">${path ? anchor(t('Etkinlik ayrıntıları', 'Event details'), path) : ''}${anchor(t('FIRST etkinlik sayfası', 'FIRST event page'), item.url, 'text-link', true)}</div></article>`;
+    return `<article class="event-row">${icon('calendar')}<div><h3>${e(item.title)}</h3>${para([item.date, item.location].filter(Boolean).join(' · '))}</div><div class="entry-actions">${path ? anchor(t('Etkinlik ayrıntıları', 'Event details'), path) : ''}${anchor(eventLinkLabel(item, t), item.url, 'text-link', true)}</div></article>`;
+  };
+  // Past events are remembered by their photos, so they are cards like the news and the projects.
+  const card = item => {
+    const path = eventPath(item), cover = eventPhotos(item)[0];
+    const media = cover ? image(cover.src, cover.alt || item.title, cover.width, cover.height) : placeholder('AIR FORCE #12414', 'calendar');
+    return `<article class="archive-card">${path ? `<a class="card-media" href="${e(path)}" aria-label="${e(t(`${item.title} etkinliğini inceleyin`, `View ${item.title}`))}">${media}</a>` : `<div class="card-media">${media}</div>`}<div class="card-body"><div class="article-meta"><span class="tag">${e(eventKind(item, t))}</span><span>${e(item.date)}</span></div><h3>${e(item.title)}</h3>${para(item.summary || item.location)}${path ? anchor(t('Etkinlik ayrıntıları', 'Event details'), path) : anchor(eventLinkLabel(item, t), item.url, 'text-link', true)}</div></article>`;
   };
   const block = (id, title, list) => list.length ? `<section class="section" id="${id}">${heading(title)}<div class="event-list">${list.map(row).join('')}</div></section>` : '';
   return `${upcoming.length && past.length ? sectionNav([[t('Yaklaşan', 'Upcoming'), 'yaklasan'], [t('Geçmiş', 'Past'), 'gecmis']], t) : ''}
   ${block('yaklasan', t('Yaklaşan etkinlikler', 'Upcoming events'), upcoming)}
-  ${block('gecmis', t('Geçmiş etkinlikler', 'Past events'), past)}
+  ${past.length ? `<section class="section" id="gecmis">${heading(t('Geçmiş etkinlikler', 'Past events'))}<div class="archive-grid">${past.map(card).join('')}</div></section>` : ''}
   ${block('tarihsiz', t('Diğer etkinlikler', 'Other events'), undated)}`;
 }
 function event({ content, t, date, lang }, item = {}) {
   const upcoming = isUpcomingEvent(item);
   const program = publishedProgram(item), results = publishedResults(item), photos = eventPhotos(item);
-  const season = content.season || {};
+  const season = content.season || {}, community = isCommunityEvent(item);
+  const paragraphs = Array.isArray(item.paragraphs) ? item.paragraphs.filter(Boolean) : [];
   const datesValid = isCalendarDate(item.startDate) && isCalendarDate(item.endDate);
   const sections = [
     [t('Genel bakış', 'Overview'), 'genel-bakis'],
+    ...(paragraphs.length ? [[t('Neler yaptık?', 'What we did'), 'neler-yaptik']] : []),
     ...(program.length ? [[t('Program', 'Schedule'), 'program']] : []),
     ...(results.length ? [[t('Sonuçlar', 'Results'), 'sonuclar']] : []),
     ...(photos.length ? [[t('Fotoğraflar', 'Photos'), 'fotograflar']] : []),
   ];
-  const specs = [[t('Konum', 'Location'), item.location], [t('Organizatör', 'Organizer'), content.frcOrganizer?.name]].filter(([, value]) => value);
+  const specs = [[t('Konum', 'Location'), item.location], [t('Kimler katıldı?', 'Who took part'), item.audience], [t('Organizatör', 'Organizer'), item.organizer || (community ? '' : content.frcOrganizer?.name)]].filter(([, value]) => value);
   return `<section class="section af-robot-season" id="genel-bakis">
     <div class="af-season-intro">
-      <p class="eyebrow">${FRC_NAME} · ${e(season.year || 2027)}</p>
+      <p class="eyebrow">${community ? e(eventKind(item, t)) : `${FRC_NAME} · ${e(season.year || 2027)}`}</p>
       ${item.summary ? `<p class="lead">${e(item.summary)}</p>` : ''}
       ${specs.length ? specList(specs) : ''}
-      <div class="entry-actions">${anchor(t('FIRST etkinlik sayfası', 'FIRST event page'), item.url, 'button button-gold', true)}${anchor(t('Sezon sayfası', 'Season page'), '/robotlar/')}</div>
+      <div class="entry-actions">${anchor(eventLinkLabel(item, t), item.url, 'button button-gold', true)}${community ? '' : anchor(t('Sezon sayfası', 'Season page'), '/robotlar/')}</div>
     </div>
     <aside class="af-event-panel" aria-label="${t('Etkinlik bilgileri', 'Event information')}">
       ${phaseEyebrow(t, item)}
@@ -431,6 +443,7 @@ function event({ content, t, date, lang }, item = {}) {
     </aside>
   </section>
   ${sections.length > 1 ? sectionNav(sections, t) : ''}
+  ${paragraphs.length ? `<section class="section" id="neler-yaptik">${heading(t('Neler yaptık?', 'What we did'))}<div class="article-body">${paragraphs.map(para).join('')}</div></section>` : ''}
   ${program.length ? `<section class="section" id="program"><h2 class="section-heading">${t('Etkinlik programı', 'Event schedule')}</h2>
     <div class="timeline">${program.map(entry => `<article class="timeline-item"><div class="timeline-date">${e([formatContentDate(entry.date, lang) || entry.date, entry.time].filter(Boolean).join(' · '))}</div><div><h3>${e(entry.title)}</h3>${para(entry.description)}</div></article>`).join('')}</div>
   </section>` : ''}
@@ -440,14 +453,14 @@ function event({ content, t, date, lang }, item = {}) {
       <thead><tr><th scope="col">${t('Başlık', 'Item')}</th><th scope="col">${t('Sonuç', 'Result')}</th></tr></thead>
       <tbody>${results.map(entry => `<tr><th scope="row">${e(entry.label)}</th><td>${anchor(entry.result, entry.url, 'text-link', true) || e(entry.result)}</td></tr>`).join('')}</tbody>
     </table></div>
-    ${anchor(t('Resmî sonuçlar', 'Official results'), item.url, 'text-link', true)}
+    ${community ? '' : anchor(t('Resmî sonuçlar', 'Official results'), item.url, 'text-link', true)}
   </section>` : ''}
   ${photos.length ? `<section class="section" id="fotograflar">${heading(t('Etkinlik fotoğrafları', 'Event photos'))}<div class="gallery-grid">${photos.map(photo => galleryPhoto(photo, t)).join('')}</div></section>` : ''}
   <div class="section entry-actions">${anchor(t('Tüm etkinlikler', 'All events'), '/etkinlikler/', 'button button-outline', false, true)}${anchor(t('Takım galerisi', 'Team gallery'), '/galeri/')}</div>`;
 }
 function news({ content, t, date, lang }) {
   const entries = routable(content.news).filter(item => availableIn(item, lang)).sort(newestDate);
-  if (!entries.length) return emptyCollection(t('Yazı henüz yayımlanmadı', 'No posts published yet'), t('Güncel sezon durumuna ve yarışma takvimine sezon sayfasından ulaşabilirsiniz.', 'Visit the season page for our latest update and competition schedule.'), t('Sezon sayfası', 'Season page'), '/robotlar/');
+  if (!entries.length) return emptyCollection(t('Yazı henüz yayımlanmadı', 'No posts published yet'), t('Takımdan ilk haberler burada yer alacak. Katıldığımız ve düzenlediğimiz etkinliklere Etkinlikler sayfasından ulaşabilirsiniz.', 'Our first posts will appear here. See the Events page for the events we join and organize.'), t('Tüm etkinlikler', 'All events'), '/etkinlikler/');
   const present = new Set(entries.map(item => journalCategory(item.category, lang)));
   const categories = journalCategories.map(pair => journalCategory(pair[0], lang)).filter(name => present.has(name));
   return `<section class="section" data-collection>${filterBar(categories, t('Yazı ara', 'Search posts'), t)}<div class="archive-grid news-grid">${entries.map(item => { const category = journalCategory(item.category, lang); return `<article class="archive-card" ${filterAttrs(category, `${item.title} ${item.summary || ''} ${category}`)}><a class="card-media" href="/gunluk/${e(item.slug)}/" aria-label="${e(t(`${item.title} yazısını okuyun`, `Read ${item.title}`))}">${itemImage(item)}</a><div class="card-body"><div class="article-meta"><span class="tag">${e(category)}</span><span>${e(date(item.date))}</span></div><h3>${e(item.title)}</h3>${para(item.summary)}${anchor(t('Yazıyı okuyun', 'Read the post'), `/gunluk/${item.slug}/`)}</div></article>`; }).join('')}</div>${filterEmpty(t)}</section>`;

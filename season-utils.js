@@ -18,7 +18,8 @@ export function isUpcomingEvent(event, now = new Date()) {
 }
 
 export function selectUpcomingEvent(events = [], now = new Date()) {
-  return events.filter(event => isUpcomingEvent(event, now))
+  // The home page and the season count down to a competition, not to the team's own events.
+  return events.filter(event => event?.type !== 'community' && isUpcomingEvent(event, now))
     .sort((a, b) => a.startDate.localeCompare(b.startDate))[0];
 }
 
