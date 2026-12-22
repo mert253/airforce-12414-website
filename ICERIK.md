@@ -13,7 +13,7 @@ Dosyanın sonundaki `contentTemplates` örneklerinden ihtiyacınız olan kaydı 
 
 **Durumu olmayan kayıtlar da yayımlanmaz.** Bu kural öğrenci, mentor, tarihçe, ödül, kaynak, galeri, video, etkinlik ve SSS kayıtlarında da geçerlidir. Genel takım kimliği, ana takım fotoğrafı ve mevcut sponsor listesi bağımsızdır.
 
-Haberler, proje ve kaynak arşivlerinin bağlantıları yayımlanmış içerik eklendiğinde menüye gelir (Haberler menüde **Gündem** grubunda, Etkinlikler ile birlikte yer alır). Yayımlanmış etkinlik varsa `/etkinlikler/` sayfası açılır. Takım galerisi ve Proje galerisi, **Galeriler** menüsünde her zaman erişilebilir. Fotoğraf veya video gelene kadar kısa bir açıklama gösterilir.
+Proje ve kaynak arşivlerinin bağlantıları yayımlanmış içerik eklendiğinde menüye gelir. Haberler, **Gündem** grubunda Etkinlikler ile birlikte her zaman görünür. Yayımlanmış etkinlik varsa `/etkinlikler/` sayfası açılır. Takım galerisi ve Proje galerisi, **Galeriler** menüsünde her zaman erişilebilir. Fotoğraf veya video gelene kadar kısa bir açıklama gösterilir.
 
 ## Türkçe ve İngilizce içerik
 
@@ -122,6 +122,8 @@ Haber kategorileri sabittir: `Takımdan`, `Özel Günler`, `FRC Gelişmeleri`, `
 `contentTemplates.project` örneğini kullanın. `slug`, başlık ve `status` gereklidir. Yayımlanan proje `/toplumsal-etki/slug/` adresini alır.
 
 **Etkinlikler (`events`).** `contentTemplates.event` örneğini kullanın. `slug` (küçük harf, rakam, tire), `title` ve `status: "published"` olan etkinlik `/etkinlikler/slug/` adresinde ayrı sayfa alır; slug veya başlık yoksa yalnızca `url` ile resmî FIRST bağlantısı gösterilir. Alanlar: `summary`, `date`, `startDate`/`endDate` (`YYYY-AA-GG`), `location`, `city`, `country`, `url`, `program`, `results`, `photos` ve `en` (`date`, `location`, `summary`). `program` maddeleri `contentTemplates.eventProgramItem`, sonuçlar `contentTemplates.eventResult` biçimindedir; her biri yalnızca `status: "published"` ve başlık/sonuç alanı doluysa görünür. Program, Sonuçlar ve Fotoğraflar bölümleri içerik yoksa sayfada hiç yer almaz. İki yayımlanmış etkinliğe aynı slug verilirse derleme hata ile durur.
+
+**Takım etkinlikleri.** Takımın düzenlediği ya da katıldığı, FIRST yarışması olmayan etkinliklere (atölye, okul ziyareti, Hour of Code) `type: "community"` yazın. Sayfada "Takım etkinliği" etiketi görünür; FRC başlığı, FIRST bağlantısı ve yarışma organizatörü yer almaz, ana sayfadaki geri sayım bu etkinlikleri seçmez. İsteğe bağlı alanlar: `audience` (kimler katıldı), `organizer`, `paragraphs` ("Neler yaptık?" bölümü). Geçmiş etkinlikler kart olarak listelenir; kapak, `photos` listesindeki ilk fotoğraftır.
 
 Projeler: `goal`, `audience`, `description`, `date`, `results`, `evidenceUrl`, `photos`. Uzun anlatım için `paragraphs: ["İlk paragraf", "İkinci paragraf"]` eklenebilir. Metinler HTML olarak çalıştırılmaz; ayrı paragraflar kullanın.
 

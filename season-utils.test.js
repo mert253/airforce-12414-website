@@ -88,3 +88,10 @@ test('the rebuild date is the day after the earliest promoted event ends', () =>
   assert.equal(rebuildNeededFrom(events, new Date('2027-03-25T09:00:00Z')), '2027-04-13');
   assert.equal(rebuildNeededFrom([], new Date()), '');
 });
+
+test('the countdown never promotes a team event over a competition', () => {
+  const day = { status: 'published', startDate: '2999-01-01', endDate: '2999-01-01' };
+  const race = { ...day, startDate: '2999-02-01', endDate: '2999-02-01', slug: 'yaris' };
+  assert.equal(selectUpcomingEvent([{ ...day, type: 'community', slug: 'atolye' }, race]).slug, 'yaris');
+  assert.equal(selectUpcomingEvent([{ ...day, type: 'community' }]), undefined);
+});

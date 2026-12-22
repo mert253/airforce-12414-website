@@ -53,7 +53,8 @@ function agendaLinks(t, event) {
   if (availableContent.has('/etkinlikler/')) links.push([t('Etkinlikler', 'Events'), '/etkinlikler/']);
   const path = eventPath(event);
   if (path) links.push([event.title, path]);
-  if (availableContent.has('/gunluk/')) links.push([t('Haberler', 'News'), '/gunluk/']);
+  // News stay in the menu before the first post too, like the galleries; the empty page is noindex.
+  links.push([t('Haberler', 'News'), '/gunluk/']);
   return links;
 }
 function teamArchiveLinks(t) {
@@ -279,7 +280,7 @@ function pageIntroduction(page) {
   const t = translator(page.lang);
   const introductions = {
     team: t('Ankara İstech Robotics Force. İSTEK Ankara Okulları’nın FIRST Robotics Competition takımı.', 'Ankara İstech Robotics Force, the FIRST Robotics Competition team of İSTEK Ankara Schools.'),
-    events: t('AIR FORCE’un katıldığı FRC etkinlikleri: tarih, konum ve resmî bağlantılar.', 'The FRC events AIR FORCE takes part in: dates, venues and official links.'),
+    events: t('Katıldığımız yarışmalar ve takım etkinliklerimiz.', 'The competitions we join and our own team events.'),
     news: t('Takımdan haberler, özel günler, FRC gelişmeleri ve teknik yazılar.', 'Team news, special days, FRC updates and technical posts.'),
     robots: t('AIR FORCE’un sezonları, robot geliştirme çalışmaları ve yarışma takvimi.', 'AIR FORCE seasons, robot development and competition schedule.'),
     sponsors: t('Robot geliştirme ve yarışma hazırlıklarımızı destekleyen kurumlarla tanışın.', 'Meet the organizations that support our robot development and competition preparation.'),

@@ -634,3 +634,20 @@ test('english routes and lists skip articles that have no english version', asyn
   assert.match(renderContent('article', route.item, 'en'), /Back to news/);
   assert.match(renderContent('article', news[0], 'tr'), /Haberlere dön/);
 });
+
+test('a team event has no competition wording and shows its story, audience and photos', () => {
+  const item = { status: 'published', type: 'community', slug: 'atolye', title: 'Atölye', summary: 'Özet', date: '1 Ocak 2020', startDate: '2020-01-01', endDate: '2020-01-01', location: 'Okul', audience: 'Öğrenciler <b>', paragraphs: ['Birlikte kod yazdık.'], photos: [{ status: 'published', src: '/assets/atolye.webp', alt: 'Atölye' }] };
+  const html = renderContent('event', item);
+  assert.match(html, /Takım etkinliği/);
+  assert.match(html, /Neler yaptık\?[\s\S]*Birlikte kod yazdık\./);
+  assert.match(html, /Öğrenciler &lt;b&gt;/);
+  assert.match(html, /atolye\.webp/);
+  assert.doesNotMatch(html, /FIRST Robotics Competition|FIRST etkinlik sayfası|Fikret Yüksel|Sezon sayfası/);
+  const previous = siteConfig.events;
+  try {
+    siteConfig.events = [item];
+    const list = renderContent('events');
+    assert.match(list, /id="gecmis"[\s\S]*archive-card[\s\S]*href="\/etkinlikler\/atolye\/"[\s\S]*atolye\.webp/);
+    assert.match(renderContent('events', undefined, 'en'), /Team event/);
+  } finally { siteConfig.events = previous; }
+});
