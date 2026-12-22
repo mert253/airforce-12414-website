@@ -10,6 +10,7 @@ import { useUnread } from './lib/notifications-store.js';
 import { AuthLayout } from './components/auth-layout.js';
 import { BottomNav, SideNav } from './components/bottom-nav.js';
 import { LoginScreen } from './screens/login.js';
+import { MfaCodeScreen, MfaSetupScreen } from './screens/mfa.js';
 import { HomeScreen } from './screens/home.js';
 import { MoreScreen } from './screens/more.js';
 import { AnnouncementsScreen, AnnouncementFormScreen } from './screens/announcements.js';
@@ -192,6 +193,8 @@ function Panel() {
 
   if (session.status === 'loading') return html`<${Loading} />`;
   if (session.status === 'signed_out') return onLogin ? html`<${LoginScreen} />` : html`<${Loading} />`;
+  if (session.status === 'mfa_setup') return html`<${MfaSetupScreen} onLeave=${leave} />`;
+  if (session.status === 'mfa_code') return html`<${MfaCodeScreen} factorId=${session.factorId} onLeave=${leave} />`;
   if (session.status === 'inactive') {
     return html`
       <${AuthLayout} title="Üyelik etkin değil">

@@ -83,6 +83,24 @@ Bir haber hemen kalkmalı ve panel çalışmıyorsa (önce panelde `Yayından ka
 - **Şifre unutma / değiştirme:** e-posta gönderimi yoktur. Yönetici üyenin satırında `Şifre belirle` ile yeni şifreyi yazar (kendi şifresini de böyle değiştirir).
 - Supabase ve barındırma hesaplarının sahibi okul hesabıdır; ikisinde de iki yönetici bulunur. Mentor değişirse yedek anahtarı da devredilir (yeni anahtar + yeni yedek, bkz. "Yedek").
 
+## Yönetici girişi: iki adımlı doğrulama
+
+- `admin` yetkisi olan herkes şifreden sonra telefonundaki doğrulama uygulamasının 6 haneli kodunu girer. Diğer üyeler yalnız şifreyle girer. Kural hem API'de hem veritabanındadır.
+- **Yeni yönetici:** yetki verilince kişi hemen giriş yapıp QR kodunu okutur. Kurulum yapılana kadar şifreyi bilen biri kendi telefonunu ekleyebilir.
+- **Telefon kaybı ya da değişimi:** kurtarma kodu yoktur; panelden sıfırlanamaz. Supabase hesabının sahibi, isteğin gerçekten o kişiden geldiğini yüz yüze ya da telefonla doğrular, sonra Supabase → SQL Editor'de (doğru projede) adresi değiştirip şunu çalıştırır:
+
+  ```sql
+  with u as (select id from auth.users where email = 'yonetici@ornek.tr'),
+       f as (delete from auth.mfa_factors where user_id in (select id from u) returning id),
+       s as (delete from auth.sessions where user_id in (select id from u) returning id)
+  select (select count(*) from u) as hesap, (select count(*) from f) as silinen_cihaz,
+         (select count(*) from s) as kapanan_oturum;
+  ```
+
+  `hesap` 1 olmalıdır; 0 ise adres yanlıştır. Kişi hemen şifresiyle girip yeni telefonunu kurar. Telefon çalındıysa ya da şifreden şüphe varsa önce şifre değiştirilir. Açık bir sekme en çok bir saat daha veri okuyabilir (erişim anahtarının ömrü).
+- **Yayın sırası (bir kez):** `20270113000100_admin_mfa_status` → panel kodu → bütün yöneticiler 2FA kurar ve girebildiğini söyler → `20270113000200_admin_mfa_enforce`. Son göç önce uygulanırsa yöneticiler panelin dışında kalır.
+- Acil geri alma: `20270113000200` göçündeki işlev, `and not app.mfa_required()` satırı olmadan yeniden oluşturulur.
+
 ## Gizli değerlerin yenilenmesi
 
 Bir gizli değer sızarsa (commit'e, ekran görüntüsüne, sohbete girerse) beklemeden yenilenir:

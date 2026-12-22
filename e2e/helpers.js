@@ -5,6 +5,7 @@ import { stat } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { extname, join, resolve, sep } from 'node:path';
 import { expect } from '@playwright/test';
+import { SEED_ADMIN_TOTP, totp } from '../scripts/test-totp.mjs';
 
 const REPO = resolve(import.meta.dirname, '..');
 
@@ -123,18 +124,32 @@ export function fakeDeployHook() {
 }
 
 export const DEV_PASSWORD = 'panel-dev-sifre';
-export const ADMIN = { email: 'admin@example.test', password: DEV_PASSWORD };
+export const ADMIN = { email: 'admin@example.test', password: DEV_PASSWORD, totpSecret: SEED_ADMIN_TOTP };
 export const NEW_PASSWORD = 'yeni-uye-sifresi-1';
 
 export function uniqueEmail(prefix) {
   return `${prefix}-${Date.now()}-${Math.floor(Math.random() * 1e6)}@example.test`;
 }
 
-export async function signIn(page, { email, password }) {
+export async function submitPassword(page, { email, password }) {
   await page.goto('/panel/giris/');
   await page.getByLabel('E-posta').fill(email);
   await page.getByLabel('Şifre', { exact: true }).fill(password);
   await page.getByRole('button', { name: 'Giriş yap' }).click();
+}
+
+export async function submitCode(page, code) {
+  await page.getByLabel('Doğrulama kodu').fill(code);
+  await page.getByRole('button', { name: 'Doğrula', exact: true }).click();
+}
+
+// Admin accounts carry a totpSecret and pass the second step too.
+export async function signIn(page, { email, password, totpSecret }) {
+  await submitPassword(page, { email, password });
+  if (totpSecret) {
+    await expect(page.getByRole('heading', { level: 1, name: 'İki adımlı doğrulama' })).toBeVisible();
+    await submitCode(page, totp(totpSecret));
+  }
   await expect(page.getByRole('heading', { level: 1, name: 'Bugün' })).toBeVisible();
 }
 

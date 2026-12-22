@@ -7,6 +7,17 @@ export function bearerToken(request) {
   return match ? match[1] : null;
 }
 
+// The session's assurance level. Reads the token without checking the signature, so call it
+// only after Supabase has accepted the token.
+export function assuranceLevel(jwt) {
+  try {
+    const payload = jwt.split('.')[1].replaceAll('-', '+').replaceAll('_', '/');
+    return JSON.parse(atob(payload)).aal === 'aal2' ? 'aal2' : 'aal1';
+  } catch {
+    return 'aal1';
+  }
+}
+
 const notSignedIn = () => new HttpError(401, 'not_signed_in', 'Oturum açmanız gerekiyor.');
 const inactive = () => new HttpError(403, 'membership_inactive', 'Üyeliğiniz etkin değil.');
 
@@ -33,6 +44,10 @@ export async function requireMember(request, env, { grant, clients } = {}) {
   if (!member || member.status !== 'active' || !Number.isInteger(season) || member.season !== season) throw inactive();
 
   const grants = new Set((member.member_grants || []).map((row) => row.grant));
+  // Same rule as app.mfa_required() in the database: every admin session needs the second step.
+  if (grants.has('admin') && assuranceLevel(jwt) !== 'aal2') {
+    throw new HttpError(403, 'mfa_required', 'İki adımlı doğrulama gerekiyor.');
+  }
   if (grant && !grants.has(grant)) throw new HttpError(403, 'forbidden', 'Bu işlem için yetkiniz yok.');
 
   return {

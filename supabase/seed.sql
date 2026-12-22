@@ -36,6 +36,12 @@ select f.id, f.email, f.display_name, app.current_season()
 
 drop table fake_members;
 
+-- admin@ has an authenticator already (admins need the second step). The fake secret is
+-- SEED_ADMIN_TOTP in scripts/test-totp.mjs; `totp(SEED_ADMIN_TOTP)` prints the current code.
+insert into auth.mfa_factors (id, user_id, friendly_name, factor_type, status, secret, created_at, updated_at)
+values (gen_random_uuid(), '00000000-0000-4000-8000-000000000001', 'Panel', 'totp', 'verified',
+        'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP', now(), now());
+
 insert into public.member_grants (member_id, "grant") values
   ('00000000-0000-4000-8000-000000000001', 'admin'),
   ('00000000-0000-4000-8000-000000000001', 'mentor'),

@@ -8,11 +8,11 @@
 // admin@example.test (admin; edits and cancels the whole-team meeting, which a lead may not).
 import { test, expect, devices } from '@playwright/test';
 import { createClient } from '@supabase/supabase-js';
-import { DEV_PASSWORD, noHorizontalOverflow, signIn } from './helpers.js';
+import { ADMIN, DEV_PASSWORD, noHorizontalOverflow, signIn } from './helpers.js';
 
 const MEMBER = { email: 'uye@example.test', password: DEV_PASSWORD };
 const LEAD = { email: 'lider@example.test', password: DEV_PASSWORD };
-const ADMIN = { email: 'admin@example.test', password: DEV_PASSWORD };
+
 const PHONE = { ...devices['Pixel 7'], viewport: { width: 375, height: 812 }, locale: 'tr-TR', timezoneId: 'Europe/Istanbul' };
 const EVIDENCE_URL = 'https://example.test/e2e-kanit';
 const unique = () => `${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
