@@ -2,6 +2,7 @@
 // RLS: an inactive (or other-season) member cannot read their row, which is what `inactive` means.
 import { useEffect, useState } from 'preact/hooks';
 import { supabase } from './supabase.js';
+import { mfaState } from './mfa.js';
 
 const GRANT_ORDER = ['author', 'publisher', 'pm', 'mentor', 'media', 'admin'];
 
@@ -28,12 +29,22 @@ export function profileFromRow(row) {
 async function load(session) {
   const mine = ++generation;
   if (!session?.user) return set({ status: 'signed_out', profile: null });
-  const { data, error } = await supabase.from('members')
-    .select('id, display_name, member_grants(grant), subteam_members(subteam, is_lead)')
-    .eq('id', session.user.id)
-    .maybeSingle();
+  // An admin session without the second step cannot read its own row either, so ask first
+  // whether that step is missing: otherwise it would look like an inactive membership.
+  const [{ data, error }, mfa] = await Promise.all([
+    supabase.from('members')
+      .select('id, display_name, member_grants(grant), subteam_members(subteam, is_lead)')
+      .eq('id', session.user.id)
+      .maybeSingle(),
+    supabase.rpc('mfa_required'),
+  ]);
   if (mine !== generation) return; // a newer sign-in or sign-out won
-  if (error) return set({ status: 'error', profile: null });
+  if (error || mfa.error) return set({ status: 'error', profile: null });
+  if (mfa.data) {
+    const factors = await supabase.auth.mfa.listFactors();
+    if (mine !== generation) return;
+    return set(factors.error ? { status: 'error', profile: null } : mfaState(factors.data));
+  }
   set(data ? { status: 'ready', profile: profileFromRow(data) } : { status: 'inactive', profile: null });
 }
 
@@ -60,7 +71,7 @@ export async function signOut() {
   set({ status: 'signed_out', profile: null });
 }
 
-// { status: 'loading'|'signed_out'|'ready'|'inactive'|'error', profile }
+// { status: 'loading'|'signed_out'|'mfa_setup'|'mfa_code'|'ready'|'inactive'|'error', profile, factorId? }
 export function useSession() {
   const [value, setValue] = useState(state);
   useEffect(() => {

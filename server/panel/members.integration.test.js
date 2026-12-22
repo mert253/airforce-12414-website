@@ -5,6 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createClient } from '@supabase/supabase-js';
 import { handleApiRequest } from '../router.js';
+import { SEED_ADMIN_TOTP, totp } from '../../scripts/test-totp.mjs';
 
 const local = /^http:\/\/127\.0\.0\.1[:/]/.test(process.env.SUPABASE_URL || '');
 const skip = local ? false : 'needs a local Supabase stack (SUPABASE_URL=http://127.0.0.1:…)';
@@ -29,6 +30,16 @@ async function signIn(email, password) {
   const client = createClient(env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY, options);
   const { data, error } = await client.auth.signInWithPassword({ email, password });
   return error ? null : data.session.access_token;
+}
+
+// The admin's session after the second step.
+async function signInAdmin() {
+  const client = createClient(env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY, options);
+  const signedIn = await client.auth.signInWithPassword({ email: 'admin@example.test', password: SEED_PASSWORD });
+  if (signedIn.error) return null;
+  const { data: factors } = await client.auth.mfa.listFactors();
+  const { data, error } = await client.auth.mfa.challengeAndVerify({ factorId: factors.totp[0].id, code: totp(SEED_ADMIN_TOTP) });
+  return error ? null : data.access_token;
 }
 
 async function call(method, path, { jwt, body } = {}) {
@@ -56,7 +67,7 @@ async function addMember(email, extra = {}) {
 }
 
 test('seed users sign in', { skip }, async () => {
-  state.admin = await signIn('admin@example.test', SEED_PASSWORD);
+  state.admin = await signInAdmin();
   state.author = await signIn('yazar@example.test', SEED_PASSWORD);
   assert.ok(state.admin, 'admin signs in');
   assert.ok(state.author, 'author signs in');
@@ -73,6 +84,19 @@ test('adding members and setting passwords need a session and the admin grant', 
     jwt: state.author, body: { memberId: ADMIN_ID, password: 'uzun-bir-sifre-1' },
   });
   assert.equal(password.status, 403);
+});
+
+test('an admin session without the second step is refused by the API and by the database', { skip }, async () => {
+  const jwt = await signIn('admin@example.test', SEED_PASSWORD);
+  const response = await call('GET', '/api/panel/members', { jwt });
+  assert.equal(response.status, 403);
+  assert.equal(response.body.error.code, 'mfa_required');
+  const direct = (token) => createClient(env.SUPABASE_URL, env.SUPABASE_PUBLISHABLE_KEY, {
+    ...options, global: { headers: { Authorization: `Bearer ${token}` } },
+  });
+  assert.deepEqual((await direct(jwt).from('members').select('id')).data, []);
+  assert.equal((await direct(jwt).rpc('mfa_required')).data, true);
+  assert.ok((await direct(state.admin).from('members').select('id')).data.length > 1);
 });
 
 test('a short password → password_too_short; nothing is created', { skip }, async () => {
