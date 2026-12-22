@@ -1,6 +1,9 @@
 // Web-standard response helpers shared by every panel API endpoint.
 // Only Fetch API globals here: this module must run unchanged on Node and on edge runtimes.
 
+// Browsers remember to use HTTPS for a year. No includeSubDomains: the subdomains are not audited.
+export const HSTS = 'max-age=31536000';
+
 export class HttpError extends Error {
   constructor(status, code, message = code) {
     super(message);

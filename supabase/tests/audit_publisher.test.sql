@@ -33,7 +33,7 @@ select tests.as_member(tests.member_id('t-admin@example.test'));
 select is((select count(*)::int from public.audit_log), 4, 'admin reads every audit row');
 
 select tests.as_anon();
-select is((select count(*)::int from public.audit_log), 0, 'anon reads nothing');
+select throws_ok($$ select count(*) from public.audit_log $$, '42501', null, 'anon reads nothing');
 
 select * from finish();
 rollback;

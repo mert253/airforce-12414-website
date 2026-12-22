@@ -4,7 +4,7 @@ begin;
 create extension if not exists pgtap with schema extensions;
 \ir _helpers.psql
 
-select plan(54);
+select plan(56);
 
 -- Setup (as postgres). Seed members are moved to the previous season so that only the
 -- members created here count as active; everything is rolled back at the end.
@@ -28,11 +28,13 @@ select is(
 
 -- anon reads nothing
 select tests.as_anon();
-select is((select count(*)::int from public.members), 0, 'anon reads nothing: members');
-select is((select count(*)::int from public.invitations), 0, 'anon reads nothing: invitations');
-select is((select count(*)::int from public.audit_log), 0, 'anon reads nothing: audit_log');
-select is((select count(*)::int from public.member_grants), 0, 'anon reads nothing: member_grants');
-select is((select count(*)::int from public.subteam_members), 0, 'anon reads nothing: subteam_members');
+select throws_ok($$ select count(*) from public.members $$, '42501', null, 'anon reads nothing: members');
+select throws_ok($$ select count(*) from public.invitations $$, '42501', null, 'anon reads nothing: invitations');
+select throws_ok($$ select count(*) from public.audit_log $$, '42501', null, 'anon reads nothing: audit_log');
+select throws_ok($$ select count(*) from public.member_grants $$, '42501', null, 'anon reads nothing: member_grants');
+select throws_ok($$ select count(*) from public.subteam_members $$, '42501', null, 'anon reads nothing: subteam_members');
+select throws_ok($$ select count(*) from public.subteams $$, '42501', null, 'anon reads nothing: subteams');
+select throws_ok($$ select count(*) from public.settings $$, '42501', null, 'anon reads nothing: settings');
 select throws_ok($$ select * from public.member_directory() $$, '42501', null,
   'anon cannot call member_directory');
 

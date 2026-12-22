@@ -1,2 +1,5 @@
+/*
+  Strict-Transport-Security: max-age=31536000
+
 /release.json
   Cache-Control: no-store

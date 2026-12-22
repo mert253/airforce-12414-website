@@ -18,3 +18,4 @@ Barındırma henüz kesin değil (Revizyon R8). Seçilen barındırmanın kurall
 - Panel sayfalarının kendi CSP'si vardır: `connect-src` ve `img-src` Supabase proje kökenlerini (önizleme ve üretim) içerir. Herkese açık sitenin CSP'si değişmez.
 - `/panel/preview.html` panel tarafından çerçeve içinde açılabilir: `frame-ancestors 'self'` ve `X-Frame-Options: SAMEORIGIN`. Herkese açık site `DENY` olarak kalır.
 - Panel ve API yanıtları `X-Robots-Tag: noindex` ve `Cache-Control: no-store` taşır.
+- Bütün yanıtlar `Strict-Transport-Security: max-age=31536000` taşır. Statik sayfalar için `public/_headers`, panel ve API için iki Pages fonksiyonu ekler (Cloudflare `_headers` kurallarını fonksiyon yanıtlarına uygulamaz). `includeSubDomains` ve `preload` eklenmez: alt alan adları denetlenmedi.
