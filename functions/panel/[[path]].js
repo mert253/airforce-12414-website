@@ -1,14 +1,17 @@
+import { HSTS } from '../../server/lib/http.js';
+
 export async function onRequest({ request, env }) {
   const url = new URL(request.url);
   if (url.pathname === '/panel') {
     url.pathname = '/panel/';
-    return Response.redirect(url.href, 308);
+    return new Response(null, { status: 308, headers: { Location: url.href, 'Strict-Transport-Security': HSTS } });
   }
   const preview = /^\/panel\/preview(?:\.html|\/)?$/.test(url.pathname);
   if (!preview && !/\.[^/]+$/.test(url.pathname)) url.pathname = '/panel/';
   const asset = await env.ASSETS.fetch(new Request(url, request));
   const response = new Response(asset.body, asset);
   const h = response.headers;
+  h.set('Strict-Transport-Security', HSTS);
   h.set('Cache-Control', 'private, no-store');
   h.set('X-Robots-Tag', 'noindex');
   h.set('X-Content-Type-Options', 'nosniff');
